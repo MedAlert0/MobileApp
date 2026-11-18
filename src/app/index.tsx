@@ -1,35 +1,67 @@
 import { Link } from 'expo-router';
-import { Image, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors } from '../theme/colors';
 
 export default function WelcomeScreen() {
   return (
-        <View style={styles.container}>
-          <Image
-            source={require('../../assets/images/logo.png')}
-            style={styles.logo}
-            accessibilityLabel="MedAlert"
-          />
 
-          <Image
-            source={require('../../assets/images/Hero.png')}
-            style={styles.hero}
-            accessibilityLabel="Hero"
-          />
+    <SafeAreaView style={styles.container} edges={['bottom']}>
+      <View style={styles.content}>
+        <Image
+          source={require('../../assets/images/logo.png')}
+          style={styles.logo}
+          accessibilityLabel="MedAlert"
+        />
+
+        <Image
+          source={require('../../assets/images/Hero.png')}
+          style={styles.hero}
+          accessibilityLabel="Hero"
+        />
+
           
-          <View style={styles.content}>
-            <Text style={styles.heading}>Never miss a dose</Text>
+            <View style={styles.content}>
+              <Text style={styles.heading}>Never miss a dose</Text>
+            </View>
+
+            <View style={styles.content}>
+              <Text style={styles.text}>MedAlert reminds at the right time, checks if pills are taken and tells you when one is missed.</Text>
+            </View>
+        
+        <View style={styles.features}>
+          <View style={styles.featureRow}>
+            <Image source={require('../../assets/images/Check.png')} style={styles.checkIcon} accessible={false} />
+            <Text style={styles.featureText}>Reminders from the dispenser</Text>
           </View>
 
-          <View style={styles.content}>
-            <Text style={styles.text}>MedAlert reminds at the right time, checks if pills are taken and tells you when one is missed.</Text>
+          <View style={styles.featureRow}>
+            <Image source={require('../../assets/images/Check.png')} style={styles.checkIcon} accessible={false} />
+            <Text style={styles.featureText}>Alerts on your phone if a dose is missed</Text>
           </View>
+
+          <View style={styles.featureRow}>
+            <Image source={require('../../assets/images/Check.png')} style={styles.checkIcon} accessible={false} />
+            <Text style={styles.featureText}>Refill warnings before pills run out</Text>
+          </View>
+        </View>
+
+      </View>
 
       <View style={styles.actions}>
-        <Link href="/signup">Create account</Link>
-        <Link href="/login">I already have an account</Link>
+        <Link href="/signup" asChild>
+          <Pressable style={styles.buttonPrimary} accessibilityRole="button">
+            <Text style={styles.buttonPrimaryText}>Create account</Text>
+          </Pressable>
+        </Link>
+
+        <Link href="/login" asChild>
+          <Pressable style={styles.buttonSecondary} accessibilityRole="button">
+            <Text style={styles.buttonSecondaryText}>I already have an account</Text>
+          </Pressable>
+        </Link>
       </View>
-    </View>
+    </SafeAreaView>
   );
 }
 
@@ -40,14 +72,14 @@ const styles = StyleSheet.create({
     height: 53,
     resizeMode: 'contain',
     alignSelf: 'center',
-    marginTop: 64,
+    marginTop: 16,
   },
+
   hero: {
     width: 150,
     height: 150,
     resizeMode: 'contain',
-    alignSelf: 'center',
-    gap: 20
+    alignSelf: 'center'
   },
 
  text: {
@@ -59,13 +91,16 @@ const styles = StyleSheet.create({
 
   container: {
     flex: 1,
-    justifyContent: 'center',
+    justifyContent: 'space-between',
+    padding: 24,
     gap: 16,
     backgroundColor: colors.background,
   },
+
   content: {
     gap: 16,
   },
+
   heading: {
     color: colors.dark,
     fontSize: 30,
@@ -76,6 +111,55 @@ const styles = StyleSheet.create({
 
   },
   actions: {
+    width: 345,
+    height: 52,
     gap: 12,
   },
+
+  buttonPrimary: {
+  backgroundColor: colors.dark,  
+  borderRadius: 999,              
+  paddingVertical: 14,            
+  alignItems: 'center',           
+},
+buttonPrimaryText: {
+  color: colors.surface,          
+  fontSize: 17,
+  fontWeight: '600',
+},
+
+  buttonSecondary: {
+  borderWidth: 2,
+  borderColor: colors.dark,  
+  borderRadius: 999,              
+  paddingVertical: 14,            
+  alignItems: 'center',           
+},
+buttonSecondaryText: {
+  color: colors.dark,          
+  fontSize: 17,
+  fontWeight: '600',
+},
+
+features: {
+    gap: 12,
+    marginTop: 8,
+  },
+
+featureRow: {
+  flexDirection: 'row',
+  alignItems: 'center',
+  gap: 12,
+},
+featureText: {
+    flex: 1,
+    color: colors.dark,
+    fontSize: 16,
+  },
+
+checkIcon: {
+    width: 26,
+    height: 26,
+},
+
 });
