@@ -6,7 +6,7 @@ export const colors = {
     cream: '#ffe5c5' ,
 
     // Backgrounds
-    background: '#fff8f0',   // screen background (lighter than brand cream)
+    background: '#FFF0DE',   // screen background (lighter than brand cream)
     surface: '#ffffff',      // cards, input fields, pop-ups
 
     // Text

@@ -1,12 +1,42 @@
 import { Link } from 'expo-router';
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, useWindowDimensions, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors } from '../theme/colors';
 
 export default function WelcomeScreen() {
+  const { width, height } = useWindowDimensions();
+  const circleSize = width * 2.2;
   return (
 
     <SafeAreaView style={styles.container} edges={['bottom']}>
+
+        <View style={styles.background} pointerEvents="none">
+            <View
+              style={[
+                styles.circleOuter,
+                {
+                  width: circleSize,
+                  height: circleSize,
+                  borderRadius: circleSize / 2,
+                  top: height * 0.47 - circleSize,
+                  left: (width - circleSize) / 2,
+                },
+              ]}
+            />
+            <View
+              style={[
+                styles.circleInner,
+                {
+                  width: circleSize,
+                  height: circleSize,
+                  borderRadius: circleSize / 2,
+                  top: height * 0.42 - circleSize,
+                  left: (width - circleSize) / 2,
+                },
+              ]}
+            />
+         </View>
+
       <View style={styles.content}>
         <Image
           source={require('../../assets/images/logo.png')}
@@ -91,14 +121,14 @@ const styles = StyleSheet.create({
 
   container: {
     flex: 1,
-    justifyContent: 'space-between',
+    justifyContent: 'space-evenly',
     padding: 24,
     gap: 16,
     backgroundColor: colors.background,
   },
 
   content: {
-    gap: 16,
+    gap: 19,
   },
 
   heading: {
@@ -107,12 +137,28 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     textAlign: 'center',
   },
-  body: {
 
+  background: {
+  position: 'absolute',
+  top: 0,
+  left: 0,
+  right: 0,
+  bottom: 0,
+  overflow: 'hidden',
+},
+
+  circleOuter: {
+    position: 'absolute',
+    backgroundColor: colors.cream,
+    opacity: 0.5,
   },
+
+  circleInner: {
+    position: 'absolute',
+    backgroundColor: colors.cream,
+  },
+
   actions: {
-    width: 345,
-    height: 52,
     gap: 12,
   },
 
