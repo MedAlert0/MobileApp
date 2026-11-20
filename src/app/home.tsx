@@ -1,32 +1,24 @@
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
-
-const SERVER = 'https://CHANGE-ME.example/api';
+import { getJson } from '../api/client';
 
 export default function HomeScreen() {
-
   const [message, setMessage] = useState('');
-
   const [busy, setBusy] = useState(false);
 
-  async function handleOpen() {
+  async function handleTest() {
     setBusy(true);
-    setMessage('Opening...');
+    setMessage('Sending...');
 
     try {
-      const answer = await fetch(SERVER + '/dispenser/open', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ compartment: 'A' }),
-      });
+      const { status } = await getJson('/test');
 
-      if (answer.ok) {
-        setMessage('Compartment A is open.');
+      if (status === 200) {
+        setMessage('Test message sent to the pill box.');
       } else {
-        setMessage('The pill box did not open. Please try again.');
+        setMessage('The pill box is not reachable right now.');
       }
     } catch {
-
       setMessage("Can't reach the server. Check your internet and try again.");
     }
 
@@ -39,10 +31,10 @@ export default function HomeScreen() {
 
       <Pressable
         style={{ borderWidth: 1, padding: 12, marginTop: 12, alignItems: 'center' }}
-        onPress={handleOpen}
+        onPress={handleTest}
         disabled={busy}
       >
-        <Text>{busy ? 'Opening...' : 'Open compartment A'}</Text>
+        <Text>{busy ? 'Sending...' : 'Test pill box'}</Text>
       </Pressable>
 
       {message ? <Text style={{ marginTop: 12 }}>{message}</Text> : null}
