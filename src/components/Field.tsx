@@ -23,28 +23,28 @@ export function Field({ label, style, onFocus, onBlur, ...inputProps }: FieldPro
 }
 
 const styles = StyleSheet.create({
-  field: { gap: ___ },
+  field: { gap: 6 },
   label: {
     fontSize: 14,
     fontWeight: '500', // TODO: fonts.medium
     letterSpacing: -0.28,
-    color: colors.___,
+    color: colors.textMuted,
   },
   input: {
     height: 52,
-    backgroundColor: colors.___,
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: colors.___,
-    borderRadius: ___,
+    borderColor: colors.dark,
+    borderRadius: 14,
     paddingHorizontal: 16,
     fontSize: 16,
     fontWeight: '400', // TODO: fonts.regular
     letterSpacing: -0.32,
-    color: colors.___,
+    color: colors.dark,
   },
   inputFocused: {
     borderWidth: 2,
-    borderColor: colors.___,
-    paddingHorizontal: ___,
+    borderColor: colors.dark,
+    paddingHorizontal: 15,
   },
 });
