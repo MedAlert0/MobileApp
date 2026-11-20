@@ -1,5 +1,5 @@
 import { Link } from 'expo-router';
-import { Image, Pressable, useWindowDimensions, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors } from '../theme/colors';
 
@@ -62,7 +62,7 @@ export default function WelcomeScreen() {
         <View style={styles.features}>
           <View style={styles.featureRow}>
             <Image source={require('../../assets/images/Check.png')} style={styles.checkIcon} accessible={false} />
-            <Text style={styles.featureText}>Reminders from the dispenser</Text>
+            <Text style={styles.featureText}>Reminders from the smart box</Text>
           </View>
 
           <View style={styles.featureRow}>
