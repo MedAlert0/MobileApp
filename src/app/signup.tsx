@@ -1,7 +1,11 @@
 import { Link, router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, Text, TextInput, View } from 'react-native';
+import { Image, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { postJson } from '../api/client';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Field } from '../components/Field';
+import { PrimaryButton } from '../components/PrimaryButton';
+import { colors } from '../theme/colors';
 
 export default function SignupScreen() {
   const [username, setUsername] = useState('');
@@ -53,40 +57,42 @@ export default function SignupScreen() {
     <View style={{ flex: 1, justifyContent: 'center', padding: 24 }}>
       <Text>Create your account</Text>
 
-      <TextInput
-        style={{ borderWidth: 1, padding: 12, marginTop: 12 }}
-        placeholder="Username"
-        autoCapitalize="none"
-        value={username}
-        onChangeText={setUsername}
-      />
+      <Field
+  label="Username"
+  placeholder="e.g. svetla_k"
+  autoCapitalize="none"
+  autoComplete="username"
+  value={username}
+  onChangeText={setUsername}
+/>
 
-      <TextInput
-        style={{ borderWidth: 1, padding: 12, marginTop: 12 }}
-        placeholder="Email"
-        autoCapitalize="none"
-        keyboardType="email-address"
-        value={email}
-        onChangeText={setEmail}
-      />
+    <Field
+  label="Email"
+  placeholder="name@email.com"
+  autoCapitalize="none"
+  keyboardType="email-address"
+  autoComplete="email"
+  value={email}
+  onChangeText={setEmail}
+/>
 
-      <TextInput
-        style={{ borderWidth: 1, padding: 12, marginTop: 12 }}
-        placeholder="Password"
-        secureTextEntry
-        value={password}
-        onChangeText={setPassword}
-      />
+     <Field
+  label="Password"
+  placeholder="At least 8 characters"
+  secureTextEntry
+  autoComplete="new-password"
+  value={password}
+  onChangeText={setPassword}
+/>
+<Text>Use 8 or more characters, with at least one number.</Text>
 
       {error ? <Text style={{ color: 'red', marginTop: 12 }}>{error}</Text> : null}
 
-      <Pressable
-        style={{ borderWidth: 1, padding: 12, marginTop: 12, alignItems: 'center' }}
-        onPress={handleSignup}
-        disabled={busy}
-      >
-        <Text>{busy ? 'Creating account...' : 'Create account'}</Text>
-      </Pressable>
+     <PrimaryButton
+  title={busy ? 'Creating account...' : 'Create account'}
+  onPress={handleSignup}
+  disabled={busy}
+/>
 
       <Link href="/login" style={{ marginTop: 24 }}>Already have an account? Log in</Link>
     </View>
