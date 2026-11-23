@@ -1,13 +1,15 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
+import { postJson } from '../api/client';
 
 export default function LoginScreen() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
 
-  function handleLogin() {
+  async function handleLogin() {
     if (!email.includes('@')) {
       setError('Please enter a valid email.');
       return;
@@ -17,7 +19,23 @@ export default function LoginScreen() {
       return;
     }
     setError('');
-    router.replace('/home');
+    setBusy(true);
+
+    try {
+      const { status } = await postJson('/api/auth/login/email', { email, password });
+
+      if (status === 200) {
+        router.replace('/home');
+      } else if (status === 401) {
+        setError('Wrong email or password.');
+      } else {
+        setError('Something went wrong. Please try again.');
+      }
+    } catch {
+      setError("Can't reach the server. Check your internet and try again.");
+    }
+
+    setBusy(false);
   }
 
   return (
@@ -28,6 +46,7 @@ export default function LoginScreen() {
         style={{ borderWidth: 1, padding: 12, marginTop: 12 }}
         placeholder="Email"
         autoCapitalize="none"
+        keyboardType="email-address"
         value={email}
         onChangeText={setEmail}
       />
@@ -45,8 +64,9 @@ export default function LoginScreen() {
       <Pressable
         style={{ borderWidth: 1, padding: 12, marginTop: 12, alignItems: 'center' }}
         onPress={handleLogin}
+        disabled={busy}
       >
-        <Text>Log in</Text>
+        <Text>{busy ? 'Logging in...' : 'Log in'}</Text>
       </Pressable>
     </View>
   );
