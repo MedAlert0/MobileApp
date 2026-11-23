@@ -163,8 +163,13 @@ const styles = StyleSheet.create({
     color: colors.dark,
     textDecorationLine: 'underline',
   },
-  screen: { flex: 1, backgroundColor: colors.background },
-  flex: { flex: 1 },
+  screen: { 
+    flex: 1, 
+    backgroundColor: colors.background 
+  },
+  flex: { 
+    flex: 1 
+  },
   scroll: {
     flexGrow: 1,
     justifyContent: 'space-between', // Content at the top, Actions at the bottom
@@ -172,9 +177,19 @@ const styles = StyleSheet.create({
     paddingTop: 16,
     paddingBottom: 36,
   },
-  content: { gap: 16 },
-  logo: { width: 127, height: 38, resizeMode: 'contain' },
-  heading: { gap: 6, paddingTop: 28, paddingBottom: 8 },
+  content: { 
+    gap: 16 
+  },
+  logo: { 
+    width: 127, 
+    height: 38, 
+    resizeMode: 'contain' 
+  },
+  heading: { 
+    gap: 6, 
+    paddingTop: 28, 
+    paddingBottom: 8 
+  },
   title: {
     fontSize: 28,
     fontWeight: '600', // TODO: fonts.semiBold
@@ -185,11 +200,16 @@ const styles = StyleSheet.create({
     fontWeight: '300', // TODO: fonts.light
     color: colors.textMuted,
   },
-  form: { gap: 16 },
+  form: { 
+    gap: 16 
+  },
   helper: {
     fontSize: 12,
     fontWeight: '300', // TODO: fonts.light
     color: colors.textMuted,
   },
-  actions: { gap: 6, paddingTop: 24 },
+  actions: { 
+    gap: 6, 
+    paddingTop: 24 
+  },
 });
