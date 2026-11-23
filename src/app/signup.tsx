@@ -1,6 +1,6 @@
 import { Link, router } from 'expo-router';
 import { useState } from 'react';
-import { Image, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, KeyboardAvoidingView,Pressable ,Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { postJson } from '../api/client';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Field } from '../components/Field';
@@ -54,47 +54,137 @@ export default function SignupScreen() {
   }
 
   return (
-    <View style={{ flex: 1, justifyContent: 'center', padding: 24 }}>
-      <Text>Create your account</Text>
+    <SafeAreaView style={styles.screen}>
+      <KeyboardAvoidingView
+        style={styles.flex}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      >
+        <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
 
-      <Field
-  label="Username"
-  placeholder="e.g. svetla_k"
-  autoCapitalize="none"
-  autoComplete="username"
-  value={username}
-  onChangeText={setUsername}
-/>
+          {/* Content */}
+          <View style={styles.content}>
+            <Image
+              source={require('../../assets/images/logo.png')}
+              style={styles.logo}
+              accessibilityLabel="MedAlert"
+            />
 
-    <Field
-  label="Email"
-  placeholder="name@email.com"
-  autoCapitalize="none"
-  keyboardType="email-address"
-  autoComplete="email"
-  value={email}
-  onChangeText={setEmail}
-/>
+            {/* Heading */}
+            <View style={styles.heading}>
+              <Text style={styles.title} accessibilityRole="header">Create your account</Text>
+              <Text style={styles.subtitle}>
+                You only need this once. Then you can set up the dispenser.
+              </Text>
+            </View>
 
-     <Field
-  label="Password"
-  placeholder="At least 8 characters"
-  secureTextEntry
-  autoComplete="new-password"
-  value={password}
-  onChangeText={setPassword}
-/>
-<Text>Use 8 or more characters, with at least one number.</Text>
+            {/* Form */}
+            <View style={styles.form}>
+              <Field
+                label="Username"
+                placeholder="e.g. alex_k"
+                autoCapitalize="none"
+                autoComplete="username"
+                value={username}
+                onChangeText={setUsername}
+              />
+              <Field
+                label="Email"
+                placeholder="name@email.com"
+                autoCapitalize="none"
+                keyboardType="email-address"
+                autoComplete="email"
+                value={email}
+                onChangeText={setEmail}
+              />
+              <Field
+                label="Password"
+                placeholder="At least 8 characters"
+                secureTextEntry
+                autoComplete="new-password"
+                value={password}
+                onChangeText={setPassword}
+              />
+              <Text style={styles.helper}>Use 8 or more characters, with at least one number.</Text>
+            </View>
+          </View>
 
-      {error ? <Text style={{ color: 'red', marginTop: 12 }}>{error}</Text> : null}
+          {/* Actions */}
+          <View style={styles.actions}>
+            {error ? (
+              <Text style={styles.error} accessibilityLiveRegion="polite">{error}</Text>
+            ) : null}
 
-     <PrimaryButton
-  title={busy ? 'Creating account...' : 'Create account'}
-  onPress={handleSignup}
-  disabled={busy}
-/>
+            <PrimaryButton
+              title={busy ? 'Creating account...' : 'Create account'}
+              onPress={handleSignup}
+              disabled={busy}
+            />
 
-      <Link href="/login" style={{ marginTop: 24 }}>Already have an account? Log in</Link>
-    </View>
+            <Link href="/login" asChild>
+              <Pressable style={styles.switchRow} accessibilityRole="link">
+                <Text style={styles.switchText}>Already have an account?</Text>
+                <Text style={styles.switchLink}>Log in</Text>
+              </Pressable>
+            </Link>
+          </View>
+
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
   );
 }
+
+const styles = StyleSheet.create({
+  error: {
+    fontSize: 14,
+    color: colors.danger,
+    textAlign: 'center',
+  },
+    switchRow: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: 4,
+    height: 44,
+  },
+  switchText: {
+    fontSize: 14,
+    fontWeight: '300', // TODO: fonts.light
+    color: colors.textMuted,
+  },
+  switchLink: {
+    fontSize: 14,
+    fontWeight: '600', // TODO: fonts.semiBold
+    color: colors.dark,
+    textDecorationLine: 'underline',
+  },
+    screen: { flex: 1, backgroundColor: colors.background },
+  flex: { flex: 1 },
+  scroll: {
+    flexGrow: 1,
+    justifyContent: 'space-between', // Content at the top, Actions at the bottom
+    paddingHorizontal: 24,
+    paddingTop: 16,
+    paddingBottom: 36,
+  },
+  content: { gap: 16 },
+  logo: { width: 127, height: 38, resizeMode: 'contain' },
+  heading: { gap: 6, paddingTop: 28, paddingBottom: 8 },
+  title: {
+    fontSize: 28,
+    fontWeight: '600', // TODO: fonts.semiBold
+    color: colors.dark,
+  },
+  subtitle: {
+    fontSize: 15,
+    fontWeight: '300', // TODO: fonts.light
+    color: colors.textMuted,
+  },
+  form: { gap: 16 },
+  helper: {
+    fontSize: 12,
+    fontWeight: '300', // TODO: fonts.light
+    color: colors.textMuted,
+  },
+  actions: { gap: 6, paddingTop: 24 },
+});
