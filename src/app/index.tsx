@@ -1,11 +1,17 @@
-import { Link } from 'expo-router';
-import { Image, Pressable, useWindowDimensions, StyleSheet, Text, View } from 'react-native';
+import { Link, Redirect } from 'expo-router';
+import { Image, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useLoggedIn } from '../logic/useLoggedIn';
 import { colors } from '../theme/colors';
 
 export default function WelcomeScreen() {
   const { width, height } = useWindowDimensions();
   const circleSize = width * 2.2;
+
+const { checking, loggedIn } = useLoggedIn();
+  if (checking) return null;
+  if (loggedIn) return <Redirect href="/home" />;
+
   return (
 
     <SafeAreaView style={styles.container} edges={['bottom']}>
