@@ -2,40 +2,15 @@ import { Link } from 'expo-router';
 import { Image, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors } from '../theme/colors';
+import { BackgroundCircles } from '../components/BackgroundCircles';
 
 export default function WelcomeScreen() {
-  const { width, height } = useWindowDimensions();
-  const circleSize = width * 2.2;
+
   return (
 
     <SafeAreaView style={styles.container} edges={['bottom']}>
 
-      <View style={styles.background} pointerEvents="none">
-        <View
-          style={[
-            styles.circleOuter,
-            {
-              width: circleSize,
-              height: circleSize,
-              borderRadius: circleSize / 2,
-              top: height * 0.47 - circleSize,
-              left: (width - circleSize) / 2,
-            },
-          ]}
-        />
-        <View
-          style={[
-            styles.circleInner,
-            {
-              width: circleSize,
-              height: circleSize,
-              borderRadius: circleSize / 2,
-              top: height * 0.42 - circleSize,
-              left: (width - circleSize) / 2,
-            },
-          ]}
-        />
-      </View>
+      <BackgroundCircles />
 
       <View style={styles.content}>
         <Image
@@ -138,25 +113,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
 
-  background: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    overflow: 'hidden',
-  },
 
-  circleOuter: {
-    position: 'absolute',
-    backgroundColor: colors.cream,
-    opacity: 0.5,
-  },
-
-  circleInner: {
-    position: 'absolute',
-    backgroundColor: colors.cream,
-  },
 
   actions: {
     gap: 12,
