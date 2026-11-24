@@ -1,36 +1,12 @@
-import { StyleSheet, useWindowDimensions, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { colors } from '../theme/colors';
 
+// Percentages instead of useWindowDimensions, so web server-rendering and the browser agree (no hydration mismatch).
 export function BackgroundCircles() {
-    const { width, height } = useWindowDimensions();
-    const circleSize = width * 2.2;
-
     return (
         <View style={styles.background}>
-            <View
-                style={[
-                    styles.circleOuter,
-                    {
-                        width: circleSize,
-                        height: circleSize,
-                        borderRadius: circleSize / 2,
-                        top: height * 0.47 - circleSize,
-                        left: (width - circleSize) / 2,
-                    },
-                ]}
-            />
-            <View
-                style={[
-                    styles.circleInner,
-                    {
-                        width: circleSize,
-                        height: circleSize,
-                        borderRadius: circleSize / 2,
-                        top: height * 0.42 - circleSize,
-                        left: (width - circleSize) / 2,
-                    },
-                ]}
-            />
+            <View style={[styles.circle, styles.circleOuter]} />
+            <View style={[styles.circle, styles.circleInner]} />
         </View>
     );
 }
@@ -46,14 +22,22 @@ const styles = StyleSheet.create({
         pointerEvents: 'none',
     },
 
-    circleOuter: {
+    // 220% of screen width, centred; bottom edge at 47% / 42% of screen height.
+    circle: {
         position: 'absolute',
+        width: '220%',
+        aspectRatio: 1,
+        left: '-60%',
+        borderRadius: 9999,
         backgroundColor: colors.cream,
+    },
+
+    circleOuter: {
+        bottom: '53%',
         opacity: 0.5,
     },
 
     circleInner: {
-        position: 'absolute',
-        backgroundColor: colors.cream,
+        bottom: '58%',
     },
 });
