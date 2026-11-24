@@ -1,6 +1,6 @@
 import { Pressable, Text, View } from 'react-native';
 
-const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J'];
+const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'];
 
 export default function CompartmentsScreen() {
     return (

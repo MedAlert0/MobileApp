@@ -18,8 +18,6 @@ const FAKE_MEDICATIONS: Medication[] = [
   },
 ];
 
-// Waits a little, so it feels like a real internet request
-// (and you can see "Loading..." for a moment).
 function wait(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
