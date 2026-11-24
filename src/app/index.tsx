@@ -3,12 +3,10 @@ import { Image, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'r
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLoggedIn } from '../logic/useLoggedIn';
 import { colors } from '../theme/colors';
+import { BackgroundCircles } from '../components/BackgroundCircles';
 
 export default function WelcomeScreen() {
-  const { width, height } = useWindowDimensions();
-  const circleSize = width * 2.2;
-
-const { checking, loggedIn } = useLoggedIn();
+  const { checking, loggedIn } = useLoggedIn();
   if (checking) return null;
   if (loggedIn) return <Redirect href="/home" />;
 
@@ -16,32 +14,7 @@ const { checking, loggedIn } = useLoggedIn();
 
     <SafeAreaView style={styles.container} edges={['bottom']}>
 
-        <View style={styles.background} pointerEvents="none">
-            <View
-              style={[
-                styles.circleOuter,
-                {
-                  width: circleSize,
-                  height: circleSize,
-                  borderRadius: circleSize / 2,
-                  top: height * 0.47 - circleSize,
-                  left: (width - circleSize) / 2,
-                },
-              ]}
-            />
-            <View
-              style={[
-                styles.circleInner,
-                {
-                  width: circleSize,
-                  height: circleSize,
-                  borderRadius: circleSize / 2,
-                  top: height * 0.42 - circleSize,
-                  left: (width - circleSize) / 2,
-                },
-              ]}
-            />
-         </View>
+      <BackgroundCircles />
 
       <View style={styles.content}>
         <Image
@@ -56,19 +29,19 @@ const { checking, loggedIn } = useLoggedIn();
           accessibilityLabel="Hero"
         />
 
-          
-            <View style={styles.content}>
-              <Text style={styles.heading}>Never miss a dose</Text>
-            </View>
 
-            <View style={styles.content}>
-              <Text style={styles.text}>MedAlert reminds at the right time, checks if pills are taken and tells you when one is missed.</Text>
-            </View>
-        
+        <View style={styles.content}>
+          <Text style={styles.heading}>Never miss a dose</Text>
+        </View>
+
+        <View style={styles.content}>
+          <Text style={styles.text}>MedAlert reminds at the right time, checks if pills are taken and tells you when one is missed.</Text>
+        </View>
+
         <View style={styles.features}>
           <View style={styles.featureRow}>
             <Image source={require('../../assets/images/Check.png')} style={styles.checkIcon} accessible={false} />
-            <Text style={styles.featureText}>Reminders from the dispenser</Text>
+            <Text style={styles.featureText}>Reminders from the smart box</Text>
           </View>
 
           <View style={styles.featureRow}>
@@ -118,7 +91,7 @@ const styles = StyleSheet.create({
     alignSelf: 'center'
   },
 
- text: {
+  text: {
     color: colors.textMuted,
     fontSize: 16,
     fontWeight: '300',
@@ -144,74 +117,56 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
 
-  background: {
-  position: 'absolute',
-  top: 0,
-  left: 0,
-  right: 0,
-  bottom: 0,
-  overflow: 'hidden',
-},
 
-  circleOuter: {
-    position: 'absolute',
-    backgroundColor: colors.cream,
-    opacity: 0.5,
-  },
-
-  circleInner: {
-    position: 'absolute',
-    backgroundColor: colors.cream,
-  },
 
   actions: {
     gap: 12,
   },
 
   buttonPrimary: {
-  backgroundColor: colors.dark,  
-  borderRadius: 999,              
-  paddingVertical: 14,            
-  alignItems: 'center',           
-},
-buttonPrimaryText: {
-  color: colors.surface,          
-  fontSize: 17,
-  fontWeight: '600',
-},
+    backgroundColor: colors.dark,
+    borderRadius: 999,
+    paddingVertical: 14,
+    alignItems: 'center',
+  },
+  buttonPrimaryText: {
+    color: colors.surface,
+    fontSize: 17,
+    fontWeight: '600',
+  },
 
   buttonSecondary: {
-  borderWidth: 2,
-  borderColor: colors.dark,  
-  borderRadius: 999,              
-  paddingVertical: 14,            
-  alignItems: 'center',           
-},
-buttonSecondaryText: {
-  color: colors.dark,          
-  fontSize: 17,
-  fontWeight: '600',
-},
+    borderWidth: 2,
+    borderColor: colors.dark,
+    borderRadius: 999,
+    paddingVertical: 14,
+    alignItems: 'center',
+  },
+  buttonSecondaryText: {
+    color: colors.dark,
+    fontSize: 17,
+    fontWeight: '600',
+  },
 
-features: {
+  features: {
     gap: 12,
     marginTop: 8,
   },
 
-featureRow: {
-  flexDirection: 'row',
-  alignItems: 'center',
-  gap: 12,
-},
-featureText: {
+  featureRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  featureText: {
     flex: 1,
     color: colors.dark,
     fontSize: 16,
   },
 
-checkIcon: {
+  checkIcon: {
     width: 26,
     height: 26,
-},
+  },
 
 });

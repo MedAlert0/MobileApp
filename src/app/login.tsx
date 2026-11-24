@@ -1,8 +1,13 @@
-import { router } from 'expo-router';
+import { Link, router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, Text, TextInput, View } from 'react-native';
+import { Image, KeyboardAvoidingView, Pressable, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { postJson } from '../api/client';
 import { saveToken } from '../api/token';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Field } from '../components/Field';
+import { PrimaryButton } from '../components/PrimaryButton';
+import { colors } from '../theme/colors';
+import { BackgroundCircles } from '../components/BackgroundCircles';
 
 export default function LoginScreen() {
   const [email, setEmail] = useState('');
@@ -44,35 +49,137 @@ export default function LoginScreen() {
   }
 
   return (
-    <View style={{ flex: 1, justifyContent: 'center', padding: 24 }}>
-      <Text>Welcome back</Text>
+    <View style={styles.screen}>
+      <BackgroundCircles />
+      <SafeAreaView style={styles.flex}>
+        <KeyboardAvoidingView
+          style={styles.flex}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        >
+          <ScrollView
+            contentContainerStyle={styles.scroll}
+            keyboardShouldPersistTaps="handled"
+          >
+            <View style={styles.content}>
+              <Image
+                source={require('../../assets/images/logo.png')}
+                style={styles.logo}
+                resizeMode="contain"
+              />
 
-      <TextInput
-        style={{ borderWidth: 1, padding: 12, marginTop: 12 }}
-        placeholder="Email"
-        autoCapitalize="none"
-        keyboardType="email-address"
-        value={email}
-        onChangeText={setEmail}
-      />
+              <View style={styles.heading}>
+                <Text style={styles.title}>Welcome back</Text>
+                <Text style={styles.subtitle}>Log in to see today's doses and alerts.</Text>
+              </View>
 
-      <TextInput
-        style={{ borderWidth: 1, padding: 12, marginTop: 12 }}
-        placeholder="Password"
-        secureTextEntry
-        value={password}
-        onChangeText={setPassword}
-      />
+              <View style={styles.form}>
+                <Field
+                  label="Email"
+                  placeholder="name@email.com"
+                  autoCapitalize="none"
+                  autoComplete="email"
+                  keyboardType="email-address"
+                  value={email}
+                  onChangeText={setEmail}
+                />
+                <Field
+                  label="Password"
+                  placeholder="Your password"
+                  autoComplete="password"
+                  secureTextEntry
+                  value={password}
+                  onChangeText={setPassword}
+                />
+              </View>
 
-      {error ? <Text style={{ color: 'red', marginTop: 12 }}>{error}</Text> : null}
+            </View>
 
-      <Pressable
-        style={{ borderWidth: 1, padding: 12, marginTop: 12, alignItems: 'center' }}
-        onPress={handleLogin}
-        disabled={busy}
-      >
-        <Text>{busy ? 'Logging in...' : 'Log in'}</Text>
-      </Pressable>
+            <View style={styles.actions}>
+              {error ? <Text style={styles.error}>{error}</Text> : null}
+
+              <PrimaryButton
+                title={busy ? 'Logging in...' : 'Log in'}
+                onPress={handleLogin}
+                disabled={busy}
+              />
+
+              <Link href="/signup" asChild>
+                <Pressable style={styles.switchRow}>
+                  <Text style={styles.switchText}>New to MedAlert?</Text>
+                  <Text style={styles.switchLink}>Create account</Text>
+                </Pressable>
+              </Link>
+            </View>
+          </ScrollView>
+        </KeyboardAvoidingView>
+      </SafeAreaView>
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  screen: {
+    flex: 1,
+    backgroundColor: colors.background,
+  },
+  flex: {
+    flex: 1,
+  },
+  scroll: {
+    flexGrow: 1,
+    justifyContent: 'space-between',
+    paddingHorizontal: 24,
+    paddingTop: 16,
+    paddingBottom: 36,
+  },
+  content: {
+    gap: 16,
+  },
+  logo: {
+    width: 127,
+    height: 38,
+  },
+  heading: {
+    gap: 6,
+    paddingTop: 28,
+    paddingBottom: 8,
+  },
+  title: {
+    fontSize: 28,
+    fontWeight: '700',
+    color: colors.dark,
+  },
+  subtitle: {
+    fontSize: 15,
+    color: colors.textMuted,
+  },
+  form: {
+    gap: 16,
+  },
+  actions: {
+    gap: 6,
+    paddingTop: 24,
+  },
+  error: {
+    color: colors.danger,
+    textAlign: 'center',
+  },
+  switchRow: {
+    height: 44,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+  },
+  switchText: {
+    fontSize: 14,
+    color: colors.textMuted,
+    fontWeight: '300',
+  },
+  switchLink: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: colors.dark,
+    textDecorationLine: 'underline',
+  }
+});
