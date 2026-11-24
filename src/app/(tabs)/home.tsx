@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { getJson } from '../api/client';
+import { getJson } from '../../api/client';
+import { useMedications } from '../../logic/useMedications';
 
 export default function HomeScreen() {
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
+  const { medications, loading, error } = useMedications();
 
   async function handleTest() {
     setBusy(true);
@@ -28,6 +30,9 @@ export default function HomeScreen() {
   return (
     <View style={{ flex: 1, justifyContent: 'center', padding: 24 }}>
       <Text>Home</Text>
+      <Text>
+  {loading ? 'Loading...' : error ? error : medications.length + ' medication(s)'}
+</Text>
 
       <Pressable
         style={{ borderWidth: 1, padding: 12, marginTop: 12, alignItems: 'center' }}
