@@ -1,26 +1,40 @@
-import { SERVER } from './config';
+import { SERVER, USE_MOCK } from './config';
+import { mockRequest } from './mock';
+import { getToken } from './token';
+
 
 export type ApiResult = {
   status: number;
   data: any;
 };
 
-// Sends a GET request to the backend.
-// Returns the status code (200, 500, ...) and the JSON the server sent back (or null).
-// Throws an error only if the server can't be reached at all.
+async function makeHeaders() {
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+  };
+
+  const token = await getToken();
+  if (token) {
+    headers['Authorization'] = 'Bearer ' + token;
+  }
+
+  return headers;
+}
+
 export async function getJson(path: string): Promise<ApiResult> {
-  const response = await fetch(SERVER + path);
+  if (USE_MOCK) return mockRequest('GET', path);  //remove later
+  const response = await fetch(SERVER + path, {
+    headers: await makeHeaders(),
+  });
   const data = await response.json().catch(() => null);
   return { status: response.status, data };
 }
 
-// Sends a POST request with a JSON body to the backend.
-// Returns the status code (200, 401, ...) and the JSON the server sent back (or null).
-// Throws an error only if the server can't be reached at all.
 export async function postJson(path: string, body: object): Promise<ApiResult> {
+  if (USE_MOCK) return mockRequest('POST', path);  //remove later
   const response = await fetch(SERVER + path, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: await makeHeaders(),
     body: JSON.stringify(body),
   });
 

@@ -1,10 +1,11 @@
-import { useState } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { router } from 'expo-router';
+import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { getJson } from '../api/client';
-import { BackgroundCircles } from '../components/BackgroundCircles';
-import { PrimaryButton } from '../components/PrimaryButton';
-import { colors } from '../theme/colors';
+import { BackgroundCircles } from '../../components/BackgroundCircles';
+import { PrimaryButton } from '../../components/PrimaryButton';
+import { getHomeInfo } from "../../logic/homeInfo";
+import { useMedications } from '../../logic/useMedications';
+import { colors } from '../../theme/colors';
 
 const steps = [
   'Choose an empty compartment',
@@ -13,27 +14,18 @@ const steps = [
 ];
 
 export default function HomeScreen() {
-  const [message, setMessage] = useState('');
-  const [busy, setBusy] = useState(false);
+  const { medications, loading, error } = useMedications();
 
-  async function handleTest() {
-    setBusy(true);
-    setMessage('Sending...');
-
-    try {
-      const { status } = await getJson('/test');
-
-      if (status === 200) {
-        setMessage('Test message sent to the pill box.');
-      } else {
-        setMessage('The pill box is not reachable right now.');
-      }
-    } catch {
-      setMessage("Can't reach the server. Check your internet and try again.");
-    }
-
-    setBusy(false);
-  }
+if (medications.length > 0) {
+  const info = getHomeInfo(medications);
+  return (
+      <View style={{ padding: 24 }}>
+        <Text>{info.dateText}</Text>
+        <Text>Today's medication</Text>
+        <Text>{info.emptyCompartments} of 6 compartments are empty</Text>
+      </View>
+    );
+}
 
   return (
     <View style={styles.screen}>
@@ -43,7 +35,7 @@ export default function HomeScreen() {
           <View style={styles.content}>
             <View style={styles.topBar}>
               <Image
-                source={require('../../assets/images/logo.png')}
+                source={require('../../../assets/images/logo.png')}
                 style={styles.logo}
                 resizeMode="contain"
               />
@@ -62,7 +54,7 @@ export default function HomeScreen() {
             <View style={styles.card}>
               <View style={styles.illustration}>
                 <Image
-                  source={require('../../assets/images/pill.png')}
+                  source={require('../../../assets/images/pill.png')}
                   style={styles.pillIcon}
                   resizeMode="contain"
                 />
@@ -75,7 +67,7 @@ export default function HomeScreen() {
 
               <PrimaryButton
                 title="Set up first compartment"
-                onPress={() => { }}
+                onPress={() => router.push('/compartments')}
               />
             </View>
 
@@ -92,20 +84,6 @@ export default function HomeScreen() {
               ))}
             </View>
           </View>
-
-
-          {/* Test button: keep for now */}
-          <Pressable
-            style={({ pressed }) => [styles.testButton, pressed && styles.pressed]}
-            onPress={handleTest}
-            disabled={busy}
-          >
-            <Text style={styles.testButtonText}>
-              {busy ? 'Sending...' : 'Test pill box'}
-            </Text>
-          </Pressable>
-
-          {message ? <Text style={styles.testMessage}>{message}</Text> : null}
         </ScrollView>
       </SafeAreaView>
     </View>
@@ -202,29 +180,6 @@ const styles = StyleSheet.create({
   cardText: {
     fontSize: 14,
     lineHeight: 18,
-    color: colors.textMuted,
-    textAlign: 'center',
-  },
-  testButton: {
-    height: 44,
-    marginTop: 24,
-    borderRadius: 22,
-    borderWidth: 1.5,
-    borderColor: colors.dark,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  testButtonText: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: colors.dark,
-  },
-  pressed: {
-    opacity: 0.8,
-  },
-  testMessage: {
-    marginTop: 8,
-    fontSize: 14,
     color: colors.textMuted,
     textAlign: 'center',
   },

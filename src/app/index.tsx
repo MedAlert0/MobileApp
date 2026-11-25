@@ -1,10 +1,14 @@
-import { Link } from 'expo-router';
+import { Link, Redirect } from 'expo-router';
 import { Image, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useLoggedIn } from '../logic/useLoggedIn';
 import { colors } from '../theme/colors';
 import { BackgroundCircles } from '../components/BackgroundCircles';
 
 export default function WelcomeScreen() {
+  const { checking, loggedIn } = useLoggedIn();
+  if (checking) return null;
+  if (loggedIn) return <Redirect href="/home" />;
 
   return (
 
