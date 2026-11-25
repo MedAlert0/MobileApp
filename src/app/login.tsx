@@ -1,13 +1,13 @@
 import { Link, router } from 'expo-router';
 import { useState } from 'react';
-import { Image, KeyboardAvoidingView, Pressable, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { postJson } from '../api/client';
-import { saveToken } from '../api/token';
+import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { postJson } from '../api/client';
+import { BackgroundCircles } from '../components/BackgroundCircles';
 import { Field } from '../components/Field';
 import { PrimaryButton } from '../components/PrimaryButton';
 import { colors } from '../theme/colors';
-import { BackgroundCircles } from '../components/BackgroundCircles';
+import {saveToken} from "../api/token";
 
 export default function LoginScreen() {
   const [email, setEmail] = useState('');
@@ -31,10 +31,7 @@ export default function LoginScreen() {
       const { status, data } = await postJson('/api/auth/login/email', { email, password });
 
       if (status === 200) {
-        //remove this if once the server sends the token
-        if (data?.token) {
         await saveToken(data.token);
-        }
         router.replace('/home');
       } else if (status === 401) {
         setError('Wrong email or password.');
