@@ -1,5 +1,4 @@
-import { SERVER, USE_MOCK } from './config';
-import { mockRequest } from './mock';
+import { SERVER } from './config';
 import { getToken } from './token';
 
 
@@ -22,7 +21,6 @@ async function makeHeaders() {
 }
 
 export async function getJson(path: string): Promise<ApiResult> {
-  if (USE_MOCK) return mockRequest('GET', path);  //remove later
   const response = await fetch(SERVER + path, {
     headers: await makeHeaders(),
   });
@@ -31,7 +29,6 @@ export async function getJson(path: string): Promise<ApiResult> {
 }
 
 export async function postJson(path: string, body: object): Promise<ApiResult> {
-  if (USE_MOCK) return mockRequest('POST', path);  //remove later
   const response = await fetch(SERVER + path, {
     method: 'POST',
     headers: await makeHeaders(),
