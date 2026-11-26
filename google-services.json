@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1006716397856",
+    "project_id": "medalert-4d588",
+    "storage_bucket": "medalert-4d588.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1006716397856:android:73bd89394ac557f3be8f45",
+        "android_client_info": {
+          "package_name": "com.medalert.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyC-D3WnnsrxTvQRYc5jFd8JSbjVIwiGa0Y"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
