@@ -7,7 +7,8 @@ import { BackgroundCircles } from '../components/BackgroundCircles';
 import { Field } from '../components/Field';
 import { PrimaryButton } from '../components/PrimaryButton';
 import { colors } from '../theme/colors';
-import {saveToken} from "../api/token";
+import { saveToken, saveUserId } from '../api/token';
+import { getFcmToken } from '../notifications/push';
 
 export default function LoginScreen() {
   const [email, setEmail] = useState('');
@@ -28,10 +29,15 @@ export default function LoginScreen() {
     setBusy(true);
 
     try {
-      const { status, data } = await postJson('/api/auth/login/email', { email, password });
+      // Asks for notification permission the first time; null if not allowed.
+      const fcm_token = await getFcmToken();
+      const { status, data } = await postJson('/api/auth/login/email', { email, password, fcm_token });
 
       if (status === 200) {
         await saveToken(data.token);
+        if (typeof data?.userId === 'number') {
+          await saveUserId(data.userId);
+        }
         router.replace('/home');
       } else if (status === 401) {
         setError('Wrong email or password.');

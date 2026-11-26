@@ -2,6 +2,8 @@ import { Link, router } from 'expo-router';
 import { useState } from 'react';
 import { Image, KeyboardAvoidingView, Pressable, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { postJson } from '../api/client';
+import { saveUserId } from '../api/token';
+import { getFcmToken } from '../notifications/push';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Field } from '../components/Field';
 import { PrimaryButton } from '../components/PrimaryButton';
@@ -32,15 +34,19 @@ export default function SignupScreen() {
     setBusy(true);
 
     try {
-      // fcm_token is for push notifications, which aren't set up yet
-      const { status } = await postJson('/api/auth/register', {
+      // Asks for notification permission the first time; null if not allowed.
+      const fcm_token = await getFcmToken();
+      const { status, data } = await postJson('/api/auth/register', {
         username,
         email,
         password,
-        fcm_token: null,
+        fcm_token,
       });
 
       if (status === 201) {
+        if (typeof data?.userId === 'number') {
+          await saveUserId(data.userId);
+        }
         router.replace('/home');
       } else if (status === 409) {
         setError('That username or email is already taken.');

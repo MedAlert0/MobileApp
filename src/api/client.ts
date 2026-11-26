@@ -29,8 +29,16 @@ export async function getJson(path: string): Promise<ApiResult> {
 }
 
 export async function postJson(path: string, body: object): Promise<ApiResult> {
+  return sendJson('POST', path, body);
+}
+
+export async function putJson(path: string, body: object): Promise<ApiResult> {
+  return sendJson('PUT', path, body);
+}
+
+async function sendJson(method: 'POST' | 'PUT', path: string, body: object): Promise<ApiResult> {
   const response = await fetch(SERVER + path, {
-    method: 'POST',
+    method,
     headers: await makeHeaders(),
     body: JSON.stringify(body),
   });
