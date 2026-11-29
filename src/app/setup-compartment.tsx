@@ -36,9 +36,20 @@ export default function SetupCompartmentScreen() {
   const [ongoing, setOngoing] = useState(false);
   const [endDate, setEndDate] = useState('');
   const [pills, setPills] = useState('');
+  const [fewer, setFewer] = useState(false);
 
   const [error, setError] = useState('');
   const [saved, setSaved] = useState(false);
+
+  function calcPillsNeeded(): number {
+    const start = new Date(toServerDate(startDate)).getTime();
+    const end = new Date(toServerDate(endDate)).getTime();
+    const days = Math.round((end - start) / (24 * 60 * 60 * 1000)) + 1;
+    const every = everyDay ? 1 : Number(intervalDays);
+    const intakeDays = Math.ceil(days / every);
+    const timesPerDay = times.split(',').length;
+    return intakeDays * timesPerDay * Number(pillsPerDose);
+  }
 
   function goBack() {
     if (step > 1) setStep(step - 1);
@@ -46,6 +57,9 @@ export default function SetupCompartmentScreen() {
   }
 
   async function handleSave() {
+    const needed = calcPillsNeeded();
+    const inserted = ongoing || fewer ? Number(pills) : needed;
+
     const result = await saveMedication({
       name: name,
       compartment: compartment,
@@ -53,8 +67,8 @@ export default function SetupCompartmentScreen() {
       safe_timeframeHours: 2,
       startDate: toServerDate(startDate),
       endDate: ongoing ? null : toServerDate(endDate),
-      scheduled_amount: Number(pills),
-      inserted_amount: Number(pills),
+      scheduled_amount: ongoing ? inserted : needed,
+      inserted_amount: inserted,
       frequencyType: everyDay ? 'daily' : 'interval',
       intervalDays: everyDay ? 0 : Number(intervalDays),
       intakeTimes: times.split(',').map((t) => t.trim()),
@@ -116,7 +130,22 @@ export default function SetupCompartmentScreen() {
       {step === 4 && (
         <>
           <Text style={{ fontWeight: '700' }}>Fill compartment {letter}</Text>
-          <Field label="How many pills are you putting in?" keyboardType="number-pad" value={pills} onChangeText={setPills} />
+
+          {ongoing && (
+            <Field label="How many pills are you putting in?" keyboardType="number-pad" value={pills} onChangeText={setPills} />
+          )}
+
+          {!ongoing && (
+            <>
+              <Text>You need {calcPillsNeeded()} pills</Text>
+              <Text>Are you putting in all {calcPillsNeeded()}?</Text>
+              <Choice label="Yes" selected={!fewer} onPress={() => setFewer(false)} />
+              <Choice label="No, I'll put in fewer" selected={fewer} onPress={() => setFewer(true)} />
+              {fewer && (
+                <Field label="How many pills are you putting in?" keyboardType="number-pad" value={pills} onChangeText={setPills} />
+              )}
+            </>
+          )}
         </>
       )}
 

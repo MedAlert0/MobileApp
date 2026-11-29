@@ -36,6 +36,15 @@ export async function putJson(path: string, body: object): Promise<ApiResult> {
   return sendJson('PUT', path, body);
 }
 
+export async function deleteJson(path: string): Promise<ApiResult> {
+  const response = await fetch(SERVER + path, {
+    method: 'DELETE',
+    headers: await makeHeaders(),
+  });
+  const data = await response.json().catch(() => null);
+  return { status: response.status, data };
+}
+
 async function sendJson(method: 'POST' | 'PUT', path: string, body: object): Promise<ApiResult> {
   const response = await fetch(SERVER + path, {
     method,
