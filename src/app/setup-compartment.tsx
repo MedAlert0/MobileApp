@@ -10,6 +10,9 @@ import { letterFor } from '../logic/compartments';
 import { saveMedication } from '../logic/saveMedication';
 import { ContextPill } from '../components/ContextPill';
 import { Stepper } from '../components/Stepper';
+import { Option } from '../components/Option';
+import { Chip } from '../components/Chip';
+import { TimePicker } from '../components/TimePicker';
 
 function toServerDate(text: string): string {
   const [day, month, year] = text.split('/');
@@ -34,7 +37,7 @@ export default function SetupCompartmentScreen() {
 
   const [name, setName] = useState('');
   const [pillsPerDose, setPillsPerDose] = useState('1');
-  const [times, setTimes] = useState('08:00, 20:00');
+  const [times, setTimes] = useState('');
   const [everyDay, setEveryDay] = useState(true);
   const [intervalDays, setIntervalDays] = useState('2');
   const [startDate, setStartDate] = useState('');
@@ -56,11 +59,36 @@ export default function SetupCompartmentScreen() {
     return intakeDays * timesPerDay * Number(pillsPerDose);
   }
 
+  const pillLabel = `${name} · ${pillsPerDose} ${pillsPerDose === '1' ? 'pill' : 'pills'}`;
+  const [showTimes, setShowTimes] = useState(false);
+
+  const timeList = times.split(',').map((t) => t.trim()).filter((t) => t !== '');
+
+  function removeTime(time: string) {
+    setTimes(timeList.filter((t) => t !== time).join(', '));
+  }
+
+  function addTime(time: string) {
+    if (!timeList.includes(time)) {
+      setTimes([...timeList, time].sort().join(', '));
+    }
+    setShowTimes(false);
+  }
+
   function goBack() {
     if (step > 1) setStep(step - 1);
     else router.back();
   }
 
+  function goNext() {
+    if (step === 2 && timeList.length === 0) {
+      setError('Add at least one time');
+      return;
+    }
+    setError('');
+    setStep(step + 1);
+  }
+  
   async function handleSave() {
     const needed = calcPillsNeeded();
     const inserted = ongoing || fewer ? Number(pills) : needed;
@@ -123,17 +151,43 @@ export default function SetupCompartmentScreen() {
         </>
       )}
 
-        {step === 2 && (
-          <>
-            <Text style={{ fontWeight: '700' }}>When should it be taken?</Text>
-            <Field label="Times (separate with commas)" placeholder="08:00, 20:00" value={times} onChangeText={setTimes} />
-            <Choice label="Every day" selected={everyDay} onPress={() => setEveryDay(true)} />
-            <Choice label="Every few days" selected={!everyDay} onPress={() => setEveryDay(false)} />
+      {step === 2 && (
+        <>
+          <View style={styles.intro}>
+            <ContextPill letter={letter} label={pillLabel} />
+            <Text style={styles.title}>When should it be taken?</Text>
+          </View>
+
+          <View style={styles.group}>
+            <Text style={styles.label}>Times</Text>
+            <View style={styles.chips}>
+              {timeList.map((time) => (
+                <Chip key={time} label={`${time} ×`} onPress={() => removeTime(time)} />
+              ))}
+              <Chip label="+ Add time" variant="add" onPress={() => setShowTimes(!showTimes)} />
+            </View>
+
+            {(showTimes || timeList.length === 0) && <TimePicker onAdd={addTime} />}
+            
+          </View>
+          <View style={styles.group}>
+            <Text style={styles.label}>How often</Text>
+            <Option label="Every day" selected={everyDay} onPress={() => setEveryDay(true)} />
+            <Option label="Every few days" selected={!everyDay} onPress={() => setEveryDay(false)} />
             {!everyDay && (
-              <Field label="Every how many days?" keyboardType="number-pad" value={intervalDays} onChangeText={setIntervalDays} />
+              <View style={styles.interval}>
+                <Text style={styles.intervalText}>Every</Text>
+                <Stepper
+                  value={Number(intervalDays)}
+                  onChange={(n) => setIntervalDays(String(n))}
+                  min={2}
+                />
+                <Text style={styles.intervalText}>days</Text>
+              </View>
             )}
-          </>
-        )}
+          </View>
+        </>
+      )}
 
         {step === 3 && (
           <>
@@ -173,7 +227,7 @@ export default function SetupCompartmentScreen() {
 
       <View style={styles.footer}>
         {step < 4 ? (
-          <PrimaryButton title="Next" onPress={() => setStep(step + 1)} />
+          <PrimaryButton title="Next" onPress={goNext} />
         ) : (
           <PrimaryButton title="Save" onPress={handleSave} />
         )}
@@ -214,5 +268,28 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '500',
     color: colors.dark,
+  },
+    interval: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: 16,
+  },
+  intervalText: {
+    fontSize: 14,
+    color: colors.dark,
+  },
+    chips: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  picker: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    padding: 12,
+    borderRadius: 16,
+    backgroundColor: colors.surface,
   },
 });
