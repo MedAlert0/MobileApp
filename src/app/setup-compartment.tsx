@@ -1,10 +1,15 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Field } from '../components/Field';
 import { PrimaryButton } from '../components/PrimaryButton';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { StepHeader } from '../components/StepHeader';
+import { colors } from '../theme/colors';
 import { letterFor } from '../logic/compartments';
 import { saveMedication } from '../logic/saveMedication';
+import { ContextPill } from '../components/ContextPill';
+import { Stepper } from '../components/Stepper';
 
 function toServerDate(text: string): string {
   const [day, month, year] = text.split('/');
@@ -91,71 +96,123 @@ export default function SetupCompartmentScreen() {
   }
 
   return (
-    <ScrollView contentContainerStyle={{ padding: 24, paddingTop: 64, gap: 12 }}>
-      <Pressable onPress={goBack}>
-        <Text>‹ Back</Text>
-      </Pressable>
-      <Text>Step {step} of 4</Text>
+    <SafeAreaView style={styles.screen}>
+      <View style={styles.header}>
+        <StepHeader step={step} onBack={goBack} />
+      </View>
+
+      <ScrollView contentContainerStyle={styles.content}>
 
       {step === 1 && (
         <>
-          <Text style={{ fontWeight: '700' }}>What goes in compartment {letter}?</Text>
-          <Field label="Medicine name" placeholder="Vitamin D" value={name} onChangeText={setName} />
-          <Field label="Pills per dose" keyboardType="number-pad" value={pillsPerDose} onChangeText={setPillsPerDose} />
+          <View style={styles.intro}>
+            <ContextPill letter={letter} label={`Compartment ${letter}`} />
+            <Text style={styles.title}>What goes in compartment {letter}?</Text>
+          </View>
+
+          <Field label="Medicine name" placeholder="e.g. Vitamin D" value={name} onChangeText={setName} />
+
+          <View style={styles.group}>
+            <Text style={styles.label}>Pills per dose</Text>
+            <Stepper
+              value={Number(pillsPerDose)}
+              onChange={(n) => setPillsPerDose(String(n))}
+              min={1}
+            />
+          </View>
         </>
       )}
 
-      {step === 2 && (
-        <>
-          <Text style={{ fontWeight: '700' }}>When should it be taken?</Text>
-          <Field label="Times (separate with commas)" placeholder="08:00, 20:00" value={times} onChangeText={setTimes} />
-          <Choice label="Every day" selected={everyDay} onPress={() => setEveryDay(true)} />
-          <Choice label="Every few days" selected={!everyDay} onPress={() => setEveryDay(false)} />
-          {!everyDay && (
-            <Field label="Every how many days?" keyboardType="number-pad" value={intervalDays} onChangeText={setIntervalDays} />
-          )}
-        </>
-      )}
+        {step === 2 && (
+          <>
+            <Text style={{ fontWeight: '700' }}>When should it be taken?</Text>
+            <Field label="Times (separate with commas)" placeholder="08:00, 20:00" value={times} onChangeText={setTimes} />
+            <Choice label="Every day" selected={everyDay} onPress={() => setEveryDay(true)} />
+            <Choice label="Every few days" selected={!everyDay} onPress={() => setEveryDay(false)} />
+            {!everyDay && (
+              <Field label="Every how many days?" keyboardType="number-pad" value={intervalDays} onChangeText={setIntervalDays} />
+            )}
+          </>
+        )}
 
-      {step === 3 && (
-        <>
-          <Text style={{ fontWeight: '700' }}>For how long?</Text>
-          <Field label="Start date" placeholder="dd/mm/yyyy" value={startDate} onChangeText={setStartDate} />
-          <Choice label="On a specific date" selected={!ongoing} onPress={() => setOngoing(false)} />
-          {!ongoing && <Field label="End date" placeholder="dd/mm/yyyy" value={endDate} onChangeText={setEndDate} />}
-          <Choice label="Ongoing" selected={ongoing} onPress={() => setOngoing(true)} />
-        </>
-      )}
+        {step === 3 && (
+          <>
+            <Text style={{ fontWeight: '700' }}>For how long?</Text>
+            <Field label="Start date" placeholder="dd/mm/yyyy" value={startDate} onChangeText={setStartDate} />
+            <Choice label="On a specific date" selected={!ongoing} onPress={() => setOngoing(false)} />
+            {!ongoing && <Field label="End date" placeholder="dd/mm/yyyy" value={endDate} onChangeText={setEndDate} />}
+            <Choice label="Ongoing" selected={ongoing} onPress={() => setOngoing(true)} />
+          </>
+        )}
 
-      {step === 4 && (
-        <>
-          <Text style={{ fontWeight: '700' }}>Fill compartment {letter}</Text>
+        {step === 4 && (
+          <>
+            <Text style={{ fontWeight: '700' }}>Fill compartment {letter}</Text>
 
-          {ongoing && (
-            <Field label="How many pills are you putting in?" keyboardType="number-pad" value={pills} onChangeText={setPills} />
-          )}
+            {ongoing && (
+              <Field label="How many pills are you putting in?" keyboardType="number-pad" value={pills} onChangeText={setPills} />
+            )}
 
-          {!ongoing && (
-            <>
-              <Text>You need {calcPillsNeeded()} pills</Text>
-              <Text>Are you putting in all {calcPillsNeeded()}?</Text>
-              <Choice label="Yes" selected={!fewer} onPress={() => setFewer(false)} />
-              <Choice label="No, I'll put in fewer" selected={fewer} onPress={() => setFewer(true)} />
-              {fewer && (
-                <Field label="How many pills are you putting in?" keyboardType="number-pad" value={pills} onChangeText={setPills} />
-              )}
-            </>
-          )}
-        </>
-      )}
+            {!ongoing && (
+              <>
+                <Text>You need {calcPillsNeeded()} pills</Text>
+                <Text>Are you putting in all {calcPillsNeeded()}?</Text>
+                <Choice label="Yes" selected={!fewer} onPress={() => setFewer(false)} />
+                <Choice label="No, I'll put in fewer" selected={fewer} onPress={() => setFewer(true)} />
+                {fewer && (
+                  <Field label="How many pills are you putting in?" keyboardType="number-pad" value={pills} onChangeText={setPills} />
+                )}
+              </>
+            )}
+          </>
+        )}
 
-      {error !== '' && <Text style={{ color: 'red' }}>{error}</Text>}
+        {error !== '' && <Text style={{ color: 'red' }}>{error}</Text>}
 
-      {step < 4 ? (
-        <PrimaryButton title="Next" onPress={() => setStep(step + 1)} />
-      ) : (
-        <PrimaryButton title="Save" onPress={handleSave} />
-      )}
-    </ScrollView>
+      </ScrollView>
+
+      <View style={styles.footer}>
+        {step < 4 ? (
+          <PrimaryButton title="Next" onPress={() => setStep(step + 1)} />
+        ) : (
+          <PrimaryButton title="Save" onPress={handleSave} />
+        )}
+      </View>
+    </SafeAreaView>
   );
 }
+const styles = StyleSheet.create({
+  screen: {
+    flex: 1,
+    backgroundColor: colors.background,
+  },
+  header: {
+    paddingHorizontal: 24,
+    paddingTop: 8,
+  },
+  content: {
+    padding: 24,
+    gap: 24,
+  },
+  footer: {
+    paddingHorizontal: 24,
+    paddingBottom: 16,
+  },
+    intro: {
+    gap: 16,
+    alignItems: 'flex-start',
+  },
+  title: {
+    fontSize: 24,
+    fontWeight: '700',
+    color: colors.dark,
+  },
+  group: {
+    gap: 8,
+  },
+  label: {
+    fontSize: 14,
+    fontWeight: '500',
+    color: colors.dark,
+  },
+});
