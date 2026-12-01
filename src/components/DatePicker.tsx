@@ -43,6 +43,11 @@ function niceText(date: Date) {
   return `${date.getDate()} ${MONTHS[date.getMonth()]} ${date.getFullYear()}`;
 }
 
+// Date → '12 Dec'
+export function shortDate(date: Date) {
+  return `${date.getDate()} ${MONTHS[date.getMonth()]}`;
+}
+
 export function DatePicker({ label, value, onChange, minDate }: Props) {
   const selected = fromDateText(value);
   const [open, setOpen] = useState(false);
