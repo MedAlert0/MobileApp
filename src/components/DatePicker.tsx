@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Calendar, DateData } from 'react-native-calendars';
 import { colors } from '../theme/colors';
 
 type Props = {
@@ -10,13 +11,12 @@ type Props = {
 };
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const WEEKDAYS = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'];
 
 function pad(n: number) {
   return String(n).padStart(2, '0');
 }
 
-// Date → '26/11/2026'
+// Date → '26/11/2026' (Viktoria's format)
 export function toDateText(date: Date) {
   return `${pad(date.getDate())}/${pad(date.getMonth() + 1)}/${date.getFullYear()}`;
 }
@@ -26,6 +26,11 @@ export function fromDateText(text: string): Date | null {
   const [day, month, year] = text.split('/').map(Number);
   if (!day || !month || !year) return null;
   return new Date(year, month - 1, day);
+}
+
+// Date → '2026-11-26' (the Wix calendar's format)
+function toKey(date: Date) {
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
 function sameDay(a: Date, b: Date) {
@@ -41,26 +46,9 @@ function niceText(date: Date) {
 export function DatePicker({ label, value, onChange, minDate }: Props) {
   const selected = fromDateText(value);
   const [open, setOpen] = useState(false);
-  const [month, setMonth] = useState(() => {
-    const start = selected ?? new Date();
-    return new Date(start.getFullYear(), start.getMonth(), 1);
-  });
 
-  // Empty spots before day 1, so day 1 lands on the right weekday (Monday first)
-  const emptySpots = (month.getDay() + 6) % 7;
-  const daysInMonth = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
-  const cells: (Date | null)[] = [];
-  for (let i = 0; i < emptySpots; i++) cells.push(null);
-  for (let d = 1; d <= daysInMonth; d++) cells.push(new Date(month.getFullYear(), month.getMonth(), d));
-
-  const min = minDate ? new Date(minDate.getFullYear(), minDate.getMonth(), minDate.getDate()) : null;
-
-  function changeMonth(by: number) {
-    setMonth(new Date(month.getFullYear(), month.getMonth() + by, 1));
-  }
-
-  function pick(date: Date) {
-    onChange(toDateText(date));
+  function pick(day: DateData) {
+    onChange(toDateText(new Date(day.year, day.month - 1, day.day)));
     setOpen(false);
   }
 
@@ -75,45 +63,26 @@ export function DatePicker({ label, value, onChange, minDate }: Props) {
       </Pressable>
 
       {open && (
-        <View style={styles.calendar}>
-          <View style={styles.header}>
-            <Pressable onPress={() => changeMonth(-1)} style={styles.arrow}>
-              <Text style={styles.arrowText}>‹</Text>
-            </Pressable>
-            <Text style={styles.monthText}>
-              {MONTHS[month.getMonth()]} {month.getFullYear()}
-            </Text>
-            <Pressable onPress={() => changeMonth(1)} style={styles.arrow}>
-              <Text style={styles.arrowText}>›</Text>
-            </Pressable>
-          </View>
-
-          <View style={styles.grid}>
-            {WEEKDAYS.map((w) => (
-              <View key={w} style={styles.cell}>
-                <Text style={styles.weekday}>{w}</Text>
-              </View>
-            ))}
-
-            {cells.map((date, i) => {
-              if (!date) return <View key={`empty-${i}`} style={styles.cell} />;
-              const isSelected = selected !== null && sameDay(date, selected);
-              const disabled = min !== null && date < min;
-              return (
-                <Pressable
-                  key={i}
-                  disabled={disabled}
-                  onPress={() => pick(date)}
-                  style={[styles.cell, isSelected && styles.cellSelected]}
-                >
-                  <Text style={[styles.day, isSelected && styles.daySelected, disabled && styles.dayDisabled]}>
-                    {date.getDate()}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
-        </View>
+        <Calendar
+          style={styles.calendar}
+          current={toKey(selected ?? new Date())}
+          minDate={minDate ? toKey(minDate) : undefined}
+          firstDay={1}
+          onDayPress={pick}
+          markedDates={selected ? { [toKey(selected)]: { selected: true } } : {}}
+          theme={{
+            calendarBackground: colors.surface,
+            monthTextColor: colors.dark,
+            textMonthFontWeight: '700',
+            arrowColor: colors.dark,
+            textSectionTitleColor: colors.placeholdertext,
+            dayTextColor: colors.dark,
+            todayTextColor: colors.dark,
+            textDisabledColor: colors.placeholdertext,
+            selectedDayBackgroundColor: colors.dark,
+            selectedDayTextColor: colors.surface,
+          }}
+        />
       )}
     </View>
   );
@@ -149,62 +118,8 @@ const styles = StyleSheet.create({
     color: colors.placeholdertext,
   },
   calendar: {
-    padding: 12,
-    gap: 8,
     borderRadius: 16,
-    backgroundColor: colors.surface,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  arrow: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.cream,
-  },
-  arrowText: {
-    fontSize: 20,
-    fontWeight: '600',
-    color: colors.dark,
-  },
-  monthText: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: colors.dark,
-  },
-  grid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-  },
-  cell: {
-    width: '14.28%',
-    aspectRatio: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 999,
-  },
-  cellSelected: {
-    backgroundColor: colors.dark,
-  },
-  weekday: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: colors.placeholdertext,
-  },
-  day: {
-    fontSize: 14,
-    color: colors.dark,
-  },
-  daySelected: {
-    color: colors.surface,
-    fontWeight: '700',
-  },
-  dayDisabled: {
-    opacity: 0.3,
+    overflow: 'hidden',
+    paddingBottom: 8,
   },
 });

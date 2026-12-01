@@ -13,7 +13,7 @@ import { Stepper } from '../components/Stepper';
 import { Option } from '../components/Option';
 import { Chip } from '../components/Chip';
 import { TimePicker } from '../components/TimePicker';
-import { DatePicker, fromDateText, toDateText } from '../components/DatePicker';
+import { DatePicker, fromDateText } from '../components/DatePicker';
 
 function toServerDate(text: string): string {
   const [day, month, year] = text.split('/');
@@ -41,7 +41,7 @@ export default function SetupCompartmentScreen() {
   const [times, setTimes] = useState('');
   const [everyDay, setEveryDay] = useState(true);
   const [intervalDays, setIntervalDays] = useState('2');
-  const [startDate, setStartDate] = useState(toDateText(new Date()));
+  const [startDate, setStartDate] = useState('');
   const [ongoing, setOngoing] = useState<boolean | null>(null);  
   const [endDate, setEndDate] = useState('');
   const [pills, setPills] = useState('');
@@ -85,11 +85,30 @@ export default function SetupCompartmentScreen() {
 
   function goNext() {
     if (step === 3 && ongoing === null) {
+          if (step === 3 && startDate === '') {
+      setError('Choose a start date');
+      return;
+    }
+    if (step === 3 && ongoing === false && endDate === '') {
+      setError('Choose an end date');
+      return;
+    }
       setError('Choose when it ends');
       return;
     }
     setError('');
     setStep(step + 1);
+  }
+
+  
+  function summaryText() {
+    const start = fromDateText(startDate);
+    const end = fromDateText(endDate);
+    if (!start || !end) return '';
+    const days = Math.round((end.getTime() - start.getTime()) / (24 * 60 * 60 * 1000)) + 1;
+    const every = everyDay ? 1 : Number(intervalDays);
+    const doses = Math.ceil(days / every) * timeList.length;
+    return `${days} ${days === 1 ? 'day' : 'days'} · ${doses} doses in total`;
   }
   
   async function handleSave() {
@@ -199,14 +218,23 @@ export default function SetupCompartmentScreen() {
             <Text style={styles.title}>For how long?</Text>
           </View>
 
-          <Field label="Start date" placeholder="dd/mm/yyyy" value={startDate} onChangeText={setStartDate} />
-
+          <DatePicker label="Start date" value={startDate} onChange={setStartDate} minDate={new Date()} />
+          
           <View style={styles.group}>
             <Text style={styles.label}>End</Text>
             <Option label="On a specific date" selected={ongoing === false} onPress={() => setOngoing(false)} />
             {ongoing === false && (
-              <Field label="End date" placeholder="dd/mm/yyyy" value={endDate} onChangeText={setEndDate} />
+              <>
+                <DatePicker
+                  label="End date"
+                  value={endDate}
+                  onChange={setEndDate}
+                  minDate={fromDateText(startDate) ?? new Date()}
+                />
+                {startDate !== '' && endDate !== '' && <Text style={styles.hint}>{summaryText()}</Text>}
+              </>
             )}
+            
             <Option label="Ongoing" selected={ongoing === true} onPress={() => setOngoing(true)} />
             {ongoing === true && <Text style={styles.hint}>No end date. You can stop it any time.</Text>}
           </View>
