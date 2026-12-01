@@ -4,11 +4,35 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 import { describeTimes, getCompartmentSlots } from '../../logic/compartments';
 import { useMedications } from '../../logic/useMedications';
 import { deleteMedication } from '@/logic/deleteMedication';
+import { ALL_COMPARTMENTS, setCompartmentsOpen } from '@/logic/setCompartmentsOpen';
 
 export default function CompartmentsScreen() {
   const { medications, loading, reload } = useMedications();
   
   const [error, setError] = useState('');
+  const [isOpen, setIsOpen] = useState(false);
+  // Numbers of the compartments that are currently open.
+  const [openNumbers, setOpenNumbers] = useState<number[]>([]);
+
+  async function toggleAllCompartments() {
+    setError('');
+    const result = await setCompartmentsOpen(!isOpen, ALL_COMPARTMENTS);
+    if (result.ok) {
+      setOpenNumbers(isOpen ? [] : ALL_COMPARTMENTS);
+      setIsOpen(!isOpen);
+    } else setError(result.message);
+  }
+
+  async function toggleCompartment(number: number) {
+    setError('');
+    const open = !openNumbers.includes(number);
+    const result = await setCompartmentsOpen(open, [number]);
+    if (result.ok) {
+      setOpenNumbers((current) =>
+        open ? [...current, number] : current.filter((n) => n !== number)
+      );
+    } else setError(result.message);
+  }
 
   async function emptyCompartment(id: number) {
     setError('');
@@ -33,7 +57,9 @@ export default function CompartmentsScreen() {
   return (
     <ScrollView contentContainerStyle={{ padding: 24, paddingTop: 64, gap: 12 }}>
       <Text style={{ fontSize: 24, fontWeight: '700' }}>Compartments</Text>
-
+          <Pressable onPress={toggleAllCompartments}>
+            <Text>{isOpen ? 'Close All' : 'Open All'}</Text>
+          </Pressable>
             {error !== '' && <Text style={{ color: 'red' }}>{error}</Text>}
 
       {slots.map((slot) =>
@@ -42,6 +68,9 @@ export default function CompartmentsScreen() {
             <Text>{slot.letter}</Text>
             <Text>{slot.medication.name}</Text>
             <Text>{describeTimes(slot.medication)}</Text>
+            <Pressable onPress={() => toggleCompartment(slot.number)}>
+              <Text>{openNumbers.includes(slot.number) ? 'Close' : 'Open'}</Text>
+            </Pressable>
                         <Pressable onPress={() => emptyCompartment(slot.medication!.id)}>
               <Text>Empty compartment</Text>
             </Pressable>
