@@ -77,7 +77,9 @@ export default function SetupCompartmentScreen() {
 
   function goBack() {
     if (step > 1) setStep(step - 1);
-    else router.back();
+    else if (router.canGoBack()) router.back();
+    // No history after a web refresh or deep link, so back would do nothing.
+    else router.replace('/compartments');
   }
 
   function goNext() {
