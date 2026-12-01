@@ -20,14 +20,6 @@ function toServerDate(text: string): string {
   return `${year}-${month}-${day}`;
 }
 
-// Button for selecting a choice
-function Choice({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {
-  return (
-    <Pressable onPress={onPress} style={{ paddingVertical: 8 }}>
-      <Text>{selected ? '●' : '○'} {label}</Text>
-    </Pressable>
-  );
-}
 
 export default function SetupCompartmentScreen() {
   const params = useLocalSearchParams<{ compartment: string }>();
@@ -96,6 +88,9 @@ export default function SetupCompartmentScreen() {
       setError('Choose when it ends');
       return;
     }
+    if (step === 3 && pills === '') {
+      setPills(ongoing ? '30' : String(Math.max(calcPillsNeeded() - 1, 1)));
+    }
     setError('');
     setStep(step + 1);
   }
@@ -110,6 +105,21 @@ export default function SetupCompartmentScreen() {
     const doses = Math.ceil(days / every) * timeList.length;
     return `${days} ${days === 1 ? 'day' : 'days'} · ${doses} doses in total`;
   }
+
+  function enoughUntil() {
+    const start = fromDateText(startDate);
+    if (!start) return null;
+    const perDay = Number(pillsPerDose) * timeList.length;
+    const intakeDays = Math.floor(Number(pills) / perDay);
+    if (intakeDays === 0) return null;
+    const every = everyDay ? 1 : Number(intervalDays);
+
+    const last = new Date(start);
+    last.setDate(start.getDate() + (intakeDays - 1) * every);
+    return last;
+  }
+
+  const enough = ongoing ? enoughUntil() : null;
   
   async function handleSave() {
     const needed = calcPillsNeeded();
@@ -234,34 +244,64 @@ export default function SetupCompartmentScreen() {
                 {startDate !== '' && endDate !== '' && <Text style={styles.hint}>{summaryText()}</Text>}
               </>
             )}
-            
+
             <Option label="Ongoing" selected={ongoing === true} onPress={() => setOngoing(true)} />
             {ongoing === true && <Text style={styles.hint}>No end date. You can stop it any time.</Text>}
           </View>
         </>
       )}
 
-        {step === 4 && (
-          <>
-            <Text style={{ fontWeight: '700' }}>Fill compartment {letter}</Text>
+      {step === 4 && (
+        <>
+          <View style={styles.intro}>
+            <ContextPill letter={letter} label={pillLabel} />
+            <Text style={styles.title}>Fill compartment {letter}</Text>
+          </View>
 
-            {ongoing && (
-              <Field label="How many pills are you putting in?" keyboardType="number-pad" value={pills} onChangeText={setPills} />
-            )}
+          {ongoing && (
+            <View style={styles.group}>
+              <Text style={styles.label}>How many pills are you putting in?</Text>
+              <View style={styles.card}>
+                <Stepper value={Number(pills)} onChange={(n) => setPills(String(n))} min={1} />
+                <Text style={styles.cardSmall}>pills</Text>
+              </View>
+                            {enough && (
+                <View style={styles.enough}>
+                  <Text style={styles.enoughTitle}>Enough until {shortDate(enough)}</Text>
+                </View>
+              )}
+            </View>
+          )}
 
-            {!ongoing && (
-              <>
-                <Text>You need {calcPillsNeeded()} pills</Text>
-                <Text>Are you putting in all {calcPillsNeeded()}?</Text>
-                <Choice label="Yes" selected={!fewer} onPress={() => setFewer(false)} />
-                <Choice label="No, I'll put in fewer" selected={fewer} onPress={() => setFewer(true)} />
+          {!ongoing && (
+            <>
+              <View style={styles.card}>
+                <Text style={styles.cardSmall}>You need</Text>
+                <Text style={styles.cardBig}>{calcPillsNeeded()} pills</Text>
+              </View>
+
+              <View style={styles.group}>
+                <Text style={styles.label}>Are you putting in all {calcPillsNeeded()}?</Text>
+                <Option
+                  label={`Yes, I'll put in ${calcPillsNeeded()}`}
+                  selected={!fewer}
+                  onPress={() => setFewer(false)}
+                />
+                <Option label="No, I'll put in fewer" selected={fewer} onPress={() => setFewer(true)} />
                 {fewer && (
-                  <Field label="How many pills are you putting in?" keyboardType="number-pad" value={pills} onChangeText={setPills} />
+                  <View style={styles.fewer}>
+                    <Text style={styles.hint}>How many are you putting in?</Text>
+                    <View style={styles.interval}>
+                      <Stepper value={Number(pills)} onChange={(n) => setPills(String(n))} min={1} />
+                      <Text style={styles.intervalText}>pills</Text>
+                    </View>
+                  </View>
                 )}
-              </>
-            )}
-          </>
-        )}
+              </View>
+            </>
+          )}
+        </>
+      )}
 
         {error !== '' && <Text style={{ color: 'red' }}>{error}</Text>}
 
@@ -338,5 +378,36 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: colors.dark,
     opacity: 0.7,
+  },
+    card: {
+    padding: 20,
+    gap: 4,
+    borderRadius: 20,
+    alignItems: 'center',
+    backgroundColor: colors.cream,
+  },
+  cardSmall: {
+    fontSize: 14,
+    color: colors.dark,
+    opacity: 0.7,
+  },
+  cardBig: {
+    fontSize: 40,
+    fontWeight: '700',
+    color: colors.dark,
+  },
+  fewer: {
+    gap: 8,
+    paddingHorizontal: 16,
+  },
+    enough: {
+    padding: 16,
+    borderRadius: 16,
+    backgroundColor: '#FDE3C8',
+  },
+  enoughTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: colors.dark,
   },
 });
