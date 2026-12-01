@@ -81,7 +81,7 @@ export default function SetupCompartmentScreen() {
       for (const time of timeList) {
         const [hour, minute] = time.split(':').map(Number);
         const doseTime = new Date(day.getFullYear(), day.getMonth(), day.getDate(), hour, minute);
-        if (doseTime > now) doses++; // only count doses still in the future
+        if (doseTime > now) doses++; 
       }
     }
     return doses * Number(pillsPerDose);
@@ -94,9 +94,6 @@ export default function SetupCompartmentScreen() {
     if (needed > MAX_PILLS) return MAX_PILLS; // doesn't fit: they fill it to the max
     return fewer ? Number(pills) : needed;
   }
-
-  // Checks the fields of the current step.
-  // Returns the problem as text, or '' if everything is OK.
   function checkStep(): string {
     if (step === 1) {
       if (name.trim() === '') return 'Please enter the medicine name.';
@@ -144,7 +141,7 @@ export default function SetupCompartmentScreen() {
   function goNext() {
     const problem = checkStep();
     if (problem !== '') {
-      setError(problem); // show the problem and stay on this step
+      setError(problem);
       return;
     }
     setError('');
