@@ -13,6 +13,7 @@ import { Stepper } from '../components/Stepper';
 import { Option } from '../components/Option';
 import { Chip } from '../components/Chip';
 import { TimePicker } from '../components/TimePicker';
+import { DatePicker, fromDateText, toDateText } from '../components/DatePicker';
 
 function toServerDate(text: string): string {
   const [day, month, year] = text.split('/');
@@ -40,8 +41,8 @@ export default function SetupCompartmentScreen() {
   const [times, setTimes] = useState('');
   const [everyDay, setEveryDay] = useState(true);
   const [intervalDays, setIntervalDays] = useState('2');
-  const [startDate, setStartDate] = useState('');
-  const [ongoing, setOngoing] = useState(false);
+  const [startDate, setStartDate] = useState(toDateText(new Date()));
+  const [ongoing, setOngoing] = useState<boolean | null>(null);  
   const [endDate, setEndDate] = useState('');
   const [pills, setPills] = useState('');
   const [fewer, setFewer] = useState(false);
@@ -83,8 +84,8 @@ export default function SetupCompartmentScreen() {
   }
 
   function goNext() {
-    if (step === 2 && timeList.length === 0) {
-      setError('Add at least one time');
+    if (step === 3 && ongoing === null) {
+      setError('Choose when it ends');
       return;
     }
     setError('');
@@ -191,15 +192,26 @@ export default function SetupCompartmentScreen() {
         </>
       )}
 
-        {step === 3 && (
-          <>
-            <Text style={{ fontWeight: '700' }}>For how long?</Text>
-            <Field label="Start date" placeholder="dd/mm/yyyy" value={startDate} onChangeText={setStartDate} />
-            <Choice label="On a specific date" selected={!ongoing} onPress={() => setOngoing(false)} />
-            {!ongoing && <Field label="End date" placeholder="dd/mm/yyyy" value={endDate} onChangeText={setEndDate} />}
-            <Choice label="Ongoing" selected={ongoing} onPress={() => setOngoing(true)} />
-          </>
-        )}
+      {step === 3 && (
+        <>
+          <View style={styles.intro}>
+            <ContextPill letter={letter} label={pillLabel} />
+            <Text style={styles.title}>For how long?</Text>
+          </View>
+
+          <Field label="Start date" placeholder="dd/mm/yyyy" value={startDate} onChangeText={setStartDate} />
+
+          <View style={styles.group}>
+            <Text style={styles.label}>End</Text>
+            <Option label="On a specific date" selected={ongoing === false} onPress={() => setOngoing(false)} />
+            {ongoing === false && (
+              <Field label="End date" placeholder="dd/mm/yyyy" value={endDate} onChangeText={setEndDate} />
+            )}
+            <Option label="Ongoing" selected={ongoing === true} onPress={() => setOngoing(true)} />
+            {ongoing === true && <Text style={styles.hint}>No end date. You can stop it any time.</Text>}
+          </View>
+        </>
+      )}
 
         {step === 4 && (
           <>
@@ -293,5 +305,10 @@ const styles = StyleSheet.create({
     padding: 12,
     borderRadius: 16,
     backgroundColor: colors.surface,
+  },
+    hint: {
+    fontSize: 13,
+    color: colors.dark,
+    opacity: 0.7,
   },
 });
