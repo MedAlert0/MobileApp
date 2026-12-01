@@ -13,7 +13,7 @@ import { Stepper } from '../components/Stepper';
 import { Option } from '../components/Option';
 import { Chip } from '../components/Chip';
 import { TimePicker } from '../components/TimePicker';
-import { DatePicker, fromDateText } from '../components/DatePicker';
+import { DatePicker, fromDateText, shortDate } from '../components/DatePicker';
 
 function toServerDate(text: string): string {
   const [day, month, year] = text.split('/');
@@ -76,16 +76,26 @@ export default function SetupCompartmentScreen() {
   }
 
   function goNext() {
-    if (step === 3 && ongoing === null) {
-          if (step === 3 && startDate === '') {
+    if (step === 2 && timeList.length === 0) {
+      setError('Add at least one time');
+      return;
+    }
+    if (step === 3 && startDate === '') {
       setError('Choose a start date');
+      return;
+    }
+    if (step === 3 && ongoing === null) {
+      setError('Choose when it ends');
       return;
     }
     if (step === 3 && ongoing === false && endDate === '') {
       setError('Choose an end date');
       return;
     }
-      setError('Choose when it ends');
+    const start = fromDateText(startDate);
+    const end = fromDateText(endDate);
+    if (step === 3 && ongoing === false && start && end && end < start) {
+      setError('The end date is before the start date');
       return;
     }
     if (step === 3 && pills === '') {
@@ -366,18 +376,14 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: 8,
   },
-  picker: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-    padding: 12,
-    borderRadius: 16,
-    backgroundColor: colors.surface,
-  },
     hint: {
     fontSize: 13,
     color: colors.dark,
     opacity: 0.7,
+  },
+    error: {
+    fontSize: 14,
+    color: colors.accent,
   },
     card: {
     padding: 20,
