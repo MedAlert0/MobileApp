@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback,useEffect, useState } from 'react';
 import { getJson } from '../api/client';
 import { logOut } from './logout';
 import { Medication } from './types';
@@ -8,10 +8,11 @@ export function useMedications() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
 
-useEffect(() => {
-    async function load() {
-        try {
-            const {status,data} = await getJson('/api/medications');
+const load = useCallback(async () => {
+    setError('');
+    
+    try {
+        const { status, data } = await getJson('/api/medications');
 
             if (status === 200) {
                     setMedications(data.medications);
@@ -25,8 +26,11 @@ useEffect(() => {
                 setError('Could not reach the server. Check your internet and try again.');
             }
             setLoading(false);
-        }
-        load();
-  }, []);
-  return {medications,loading, error};
-}
+ }, []);
+
+ useEffect(() => {
+    load();
+ }, [load]);
+
+    return { medications, loading, error, reload: load };
+    }
