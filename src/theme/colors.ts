@@ -7,8 +7,9 @@ export const colors = {
 
   // Backgrounds
   background: '#FFF0DE',   // screen background (lighter than brand cream)
-  surface: '#ffffff',      // cards, input fields, pop-ups
-
+  surface: '#ffffff',      // input fields, pop-ups
+  card: '#ffffffcc',      // cards background 
+  
   // Text
   textMuted: '#6B3A48',   // labels, hints
   placeholdertext: '#8C6F76',   // placeholders

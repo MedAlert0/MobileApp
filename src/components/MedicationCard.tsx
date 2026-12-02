@@ -23,7 +23,7 @@ export function MedicationCard({ letter, name, times, isOpen, onToggle, onEmpty,
           <Text style={styles.name}>{name}</Text>
           <Text style={styles.times}>{times}</Text>
         </View>
-        <Image source={require('../../assets/images/arrow-right.png')} style={styles.arrow} />
+        <Image source={require('../../assets/images/edit.png')} style={styles.edit} />
       </Pressable>
 
       <View style={styles.actions}>
@@ -41,7 +41,7 @@ const styles = StyleSheet.create({
     padding: 16,
     gap: 16,
     borderRadius: 24,
-    backgroundColor: colors.background,
+    backgroundColor: colors.card,
   },
   top: {
     flexDirection: 'row',
@@ -49,16 +49,16 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   letterCircle: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 46,
+    height: 46,
+    borderRadius: 999,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: colors.dark,
   },
   letterText: {
-    fontSize: 16,
-    fontWeight: '700',
+    fontSize: 28,
+    fontWeight: '500',
     color: colors.cream,
   },
   info: {
@@ -89,9 +89,9 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: colors.accent,
   },
-    arrow: {
-    width: 15,
-    height: 20,
+  edit: {
+    width: 23,
+    height: 23,
     tintColor: colors.dark,
   },
   pressed: {
