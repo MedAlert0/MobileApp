@@ -29,7 +29,7 @@ export type SchedulePill = {
     quantity: number;
 };
 
-// One dose as returned by GET /api/schedule. `time` is HH:mm in UTC.
+// One dose as returned by GET /api/schedule. `time` is local HH:mm.
 export type ScheduleDose = {
     eventId: number;
     time: string;
@@ -39,11 +39,11 @@ export type ScheduleDose = {
 };
 
 export type ScheduleDay = {
-    date: string; // YYYY-MM-DD, UTC
+    date: string; // YYYY-MM-DD, local
     doses: ScheduleDose[];
 };
 
-// A dose with its UTC date/time resolved to an absolute moment.
+// A dose with its local date/time resolved to an absolute moment.
 export type CalendarDose = ScheduleDose & {
     at: Date;
 };
