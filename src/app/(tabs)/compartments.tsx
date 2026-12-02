@@ -87,9 +87,15 @@ export default function CompartmentsScreen() {
               isOpen={openNumbers.includes(slot.number)}
               onToggle={() => toggleCompartment(slot.number)}
               onEmpty={() => emptyCompartment(slot.medication!.id)}
-              onEdit={() => {
-                // TODO: open the edit flow (needs edit logic from the team)
-              }}
+              onEdit={() =>
+                  router.push({
+                    pathname: '/setup-compartment',
+                    params: {
+                      compartment: String(slot.number),
+                      id: String(slot.medication!.id),
+                    },
+                  })
+              }
             />
 
           ) : (

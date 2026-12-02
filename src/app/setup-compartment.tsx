@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View, Image } from 'react-native';
 import { Field } from '../components/Field';
 import { PrimaryButton } from '../components/PrimaryButton';
@@ -8,6 +8,7 @@ import { StepHeader } from '../components/StepHeader';
 import { colors } from '../theme/colors';
 import { letterFor } from '../logic/compartments';
 import { saveMedication } from '../logic/saveMedication';
+import { updateMedication } from '../logic/updateMedication';
 import { ContextPill } from '../components/ContextPill';
 import { Stepper } from '../components/Stepper';
 import { Option } from '../components/Option';
@@ -15,6 +16,7 @@ import { Chip } from '../components/Chip';
 import { TimePicker } from '../components/TimePicker';
 import { DatePicker, fromDateText, shortDate } from '../components/DatePicker';
 import { BackgroundCircles } from '../components/BackgroundCircles';
+import { useMedications } from '../logic/useMedications';
 
 const MAX_PILLS = 70;
 const MAX_PER_DOSE = 10;
@@ -25,6 +27,11 @@ const MAX_INTERVAL_DAYS = 30;
 function toServerDate(text: string): string {
   const [day, month, year] = text.split('/');
   return `${year}-${month}-${day}`;
+}
+
+function fromServerDate(text: string): string {
+  const [year, month, day] = text.slice(0, 10).split('-');
+  return `${day}/${month}/${year}`;
 }
 
 function isValidDate(text: string): boolean {
@@ -55,9 +62,11 @@ function SummaryRow({ label, value }: { label: string; value: string }) {
 }
 
 export default function SetupCompartmentScreen() {
-  const params = useLocalSearchParams<{ compartment: string }>();
+  const params = useLocalSearchParams<{ compartment: string; id?: string }>();
   const compartment = Number(params.compartment);
   const letter = letterFor(compartment);
+  const editing = params.id !== undefined;
+  const id = Number(params.id);
 
   const [step, setStep] = useState(1);
 
@@ -75,6 +84,24 @@ export default function SetupCompartmentScreen() {
 
   const [error, setError] = useState('');
   const [saved, setSaved] = useState(false);
+  const { medications } = useMedications();
+  const medication = medications.find((m) => m.id === id);
+
+// The data arrives after the first render, so fill the form once it's here.
+  useEffect(() => {
+    if (!medication) return;
+    const schedule = medication.schedules[0];
+
+    setName(medication.name);
+    setPillsPerDose(String(medication.dosagePerIntake));
+    setTimes(medication.schedules.map((s) => s.time.slice(0, 5)).join(', '));
+    setEveryDay(schedule?.frequencyType !== 'interval');
+    setIntervalDays(String(schedule?.intervalDays || 2));
+    setStartDate(fromServerDate(medication.startDate));
+    setOngoing(medication.endDate === null);
+    setEndDate(medication.endDate ? fromServerDate(medication.endDate) : '');
+    setPills(String(medication.current_amount));
+  }, [medication]);
 
   // Counts the pills needed from start date to end date.
   // Doses whose time has already passed (e.g. today's 08:00 when it's now 10:00) are not counted.
@@ -100,7 +127,7 @@ export default function SetupCompartmentScreen() {
 
   // How many pills the user actually puts in the compartment
   function pillsToInsert(): number {
-    if (ongoing) return Number(pills);
+    if (ongoing || editing) return Number(pills);
     const needed = calcPillsNeeded();
     if (needed > MAX_PILLS) return MAX_PILLS; // doesn't fit: they fill it to the max
     return fewer ? Number(pills) : needed;
@@ -136,7 +163,7 @@ export default function SetupCompartmentScreen() {
     }
 
     if (step === 4) {
-      if (ongoing) {
+      if (ongoing || editing) {
         if (!isWholeNumber(pills, 1) || Number(pills) > MAX_PILLS) {
           return `Enter how many pills you are putting in (1 to ${MAX_PILLS}).`;
         }
@@ -223,7 +250,7 @@ export default function SetupCompartmentScreen() {
 
     const inserted = pillsToInsert();
 
-    const result = await saveMedication({
+    const body = {
       name: name.trim(),
       compartment: compartment,
       dosagePerIntake: Number(pillsPerDose),
@@ -232,10 +259,13 @@ export default function SetupCompartmentScreen() {
       endDate: ongoing ? null : toServerDate(endDate),
       scheduled_amount: ongoing ? inserted : calcPillsNeeded(),
       inserted_amount: inserted,
+      // Only the PUT reads this; undefined is dropped from the JSON, so POST is unchanged.
+      current_amount: editing ? inserted : undefined,
       frequencyType: everyDay ? 'daily' : 'interval',
       intervalDays: everyDay ? 0 : Number(intervalDays),
       intakeTimes: times.split(',').map((t) => t.trim()),
-    });
+    };
+    const result = editing ? await updateMedication(id, body) : await saveMedication(body);
 
     if (result.ok) setSaved(true);
     else setError(result.message);
@@ -248,7 +278,7 @@ export default function SetupCompartmentScreen() {
     const howLong = ongoing
       ? `From ${start ? shortDate(start) : ''} · ongoing`
       : `${start ? shortDate(start) : ''} – ${end ? shortDate(end) : ''}`;
-    const inCompartment = ongoing || fewer ? Number(pills) : calcPillsNeeded();
+    const inCompartment = ongoing || fewer || editing ? Number(pills) : calcPillsNeeded();
 
     return (
       <SafeAreaView style={styles.screen}>
@@ -257,7 +287,7 @@ export default function SetupCompartmentScreen() {
         <ScrollView contentContainerStyle={styles.doneContent}>
           <View style={styles.doneTop}>
             <Image source={require('../../assets/images/Check.png')} style={styles.checkIcon} />
-            <Text style={styles.doneTitle}>Compartment {letter} is set up</Text>
+            <Text style={styles.doneTitle}>Compartment {letter} is {editing ? 'updated' : 'set up'}</Text>
             <Text style={styles.doneText}>
               MedAlert will send the reminders and let you know if a dose is missed.
             </Text>
@@ -293,7 +323,9 @@ export default function SetupCompartmentScreen() {
           <>
             <View style={styles.intro}>
               <ContextPill letter={letter} label={`Compartment ${letter}`} />
-              <Text style={styles.title}>What goes in compartment {letter}?</Text>
+              <Text style={styles.title}>
+                {editing ? `Edit compartment ${letter}` : `What goes in compartment ${letter}?`}
+              </Text>
             </View>
 
             <Field label="Medicine name" placeholder="e.g. Vitamin D" value={name} onChangeText={setName} />
@@ -381,12 +413,14 @@ export default function SetupCompartmentScreen() {
           <>
             <View style={styles.intro}>
               <ContextPill letter={letter} label={pillLabel} />
-              <Text style={styles.title}>Fill compartment {letter}</Text>
+              <Text style={styles.title}>{editing ? `Pills in compartment ${letter}` : `Fill compartment ${letter}`}</Text>
             </View>
 
-            {ongoing && (
+            {(ongoing || editing) && (
               <View style={styles.group}>
-                <Text style={styles.label}>How many pills are you putting in?</Text>
+                <Text style={styles.label}>
+                  {editing ? 'How many pills are in the compartment right now?' : 'How many pills are you putting in?'}
+                </Text>
                 <View style={styles.card}>
                   <Stepper value={Number(pills)} onChange={(n) => setPills(String(n))} min={1} />
                   <Text style={styles.cardSmall}>pills</Text>
@@ -399,7 +433,7 @@ export default function SetupCompartmentScreen() {
               </View>
             )}
 
-            {!ongoing && (
+            {!ongoing && !editing && (
               <>
                 <View style={styles.card}>
                   <Text style={styles.cardSmall}>You need</Text>
