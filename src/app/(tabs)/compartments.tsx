@@ -64,7 +64,6 @@ export default function CompartmentsScreen() {
 
       {slots.map((slot) =>
         slot.medication ? (
-          // Full: show what's in it.
           <View key={slot.letter} style={{ borderWidth: 1, padding: 12 }}>
             <Text>{slot.letter}</Text>
             <Text>{slot.medication.name}</Text>
