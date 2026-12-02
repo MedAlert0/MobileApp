@@ -12,6 +12,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { DayLabel } from '../../components/DayLabel';
 import { DoseCard } from '../../components/DoseCard';
 import { EmptyDay } from '../../components/EmptyDay';
+import { JumpToNowButton } from '../../components/JumpToNowButton';
 import { useMedications } from '../../logic/useMedications';
 import { CalendarRow, useSchedule } from '../../logic/useSchedule';
 import { colors } from '../../theme/colors';
@@ -27,18 +28,48 @@ function isFirstOfDay(rows: CalendarRow[], index: number) {
 
 export default function CalendarScreen() {
   const { medications, loading: medsLoading } = useMedications();
-  const { rows, loading, loadingPast, loadingFuture, error, loadPast, loadFuture } =
+  const { rows, nowKey, loading, loadingPast, loadingFuture, error, loadPast, loadFuture } =
     useSchedule(medications, !medsLoading);
 
-  // Pinned date for when the first row of the top day has scrolled away.
+  const listRef = useRef<FlatList<CalendarRow>>(null);
+
+  // Keys of the rows currently on screen. Drives the pinned date and whether
+  // "now" is in view.
   const [topRowKey, setTopRowKey] = useState<string | null>(null);
+  const [visibleKeys, setVisibleKeys] = useState<string[] | null>(null);
   const onViewableItemsChanged = useRef(({ viewableItems }: ViewableChange) => {
     const top = viewableItems.reduce<ViewToken | null>(
       (min, t) => (t.index != null && (min === null || t.index < min.index!) ? t : min),
       null,
     );
     setTopRowKey(top ? top.item.key : null);
+    setVisibleKeys(viewableItems.map((t) => t.item.key));
   }).current;
+
+  // Hidden until the first visibility report, so it doesn't flash on open.
+  const showJumpToNow =
+    nowKey !== null && visibleKeys !== null && !visibleKeys.includes(nowKey);
+
+  const scrollToNow = useCallback(() => {
+    const index = rows.findIndex((r) => r.key === nowKey);
+    if (index < 0) return;
+    listRef.current?.scrollToIndex({ index, animated: true, viewPosition: 0 });
+  }, [rows, nowKey]);
+
+  // Rows have variable heights, so a far-away row may not be measured yet.
+  // Jump near it using the average row height, then retry once it renders.
+  const onScrollToIndexFailed = useCallback(
+    (info: { index: number; averageItemLength: number }) => {
+      listRef.current?.scrollToOffset({
+        offset: info.index * info.averageItemLength,
+        animated: false,
+      });
+      setTimeout(() => {
+        listRef.current?.scrollToIndex({ index: info.index, animated: true, viewPosition: 0 });
+      }, 100);
+    },
+    [],
+  );
 
   const topIndex = topRowKey ? rows.findIndex((r) => r.key === topRowKey) : -1;
   const pinnedDay = topIndex > 0 && !isFirstOfDay(rows, topIndex) ? rows[topIndex].day : null;
@@ -71,7 +102,9 @@ export default function CalendarScreen() {
       {error !== '' && <Text style={styles.error}>{error}</Text>}
       <View style={styles.flex}>
         <FlatList
+          ref={listRef}
           data={rows}
+          onScrollToIndexFailed={onScrollToIndexFailed}
           keyExtractor={(row) => row.key}
           renderItem={renderItem}
           // Older rows are prepended; keep the visible row in place when that happens.
@@ -93,6 +126,7 @@ export default function CalendarScreen() {
             <DayLabel day={pinnedDay} />
           </View>
         )}
+        {showJumpToNow && <JumpToNowButton onPress={scrollToNow} />}
       </View>
     </SafeAreaView>
   );
