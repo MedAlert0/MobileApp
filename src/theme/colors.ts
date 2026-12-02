@@ -7,8 +7,9 @@ export const colors = {
 
   // Backgrounds
   background: '#FFF0DE',   // screen background (lighter than brand cream)
-  surface: '#ffffff',      // cards, input fields, pop-ups
-
+  surface: '#ffffff',      // input fields, pop-ups
+  card: '#ffffffcc',      // cards background 
+  
   // Text
   textMuted: '#6B3A48',   // labels, hints
   placeholdertext: '#8C6F76',   // placeholders
@@ -19,5 +20,17 @@ export const colors = {
   danger: '#c4161c',       // missed dose, errors, delete
 
   border: '#E8D6CF',      // input fields
+  
+  missedTint: '#ffe9cb',
 }
+
+export const compartmentColors: Record<string, string> = {
+  A: '#3B0016',
+  B: '#5D1814',
+  C: '#812922', 
+  D: '#A14036', 
+  E: '#B86251', 
+  F: '#C38D79',
+};
+
 

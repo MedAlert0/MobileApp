@@ -1,23 +1,24 @@
-// The schedule API speaks in UTC dates (YYYY-MM-DD) and UTC times (HH:mm).
-// The calendar groups by the device's local day.
+// The schedule API speaks in local wall-clock dates (YYYY-MM-DD) and times
+// (HH:mm), exactly as the user entered them. Only status_updated_at is UTC.
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-export function utcDateString(date: Date): string {
-  return date.toISOString().slice(0, 10);
-}
-
-export function addUtcDays(dateString: string, days: number): string {
+// Pure calendar arithmetic on a YYYY-MM-DD string (done in UTC so DST can't
+// shift the result).
+export function addDays(dateString: string, days: number): string {
   const date = new Date(dateString + 'T00:00:00Z');
-  return utcDateString(new Date(date.getTime() + days * DAY_MS));
+  return new Date(date.getTime() + days * DAY_MS).toISOString().slice(0, 10);
 }
 
-export function utcMidnight(dateString: string): Date {
-  return new Date(dateString + 'T00:00:00Z');
+export function localMidnight(dateString: string): Date {
+  const [y, m, d] = dateString.split('-').map(Number);
+  return new Date(y, m - 1, d);
 }
 
-export function utcDateTime(dateString: string, time: string): Date {
-  return new Date(`${dateString}T${time}:00Z`);
+export function localDateTime(dateString: string, time: string): Date {
+  const [y, m, d] = dateString.split('-').map(Number);
+  const [h, min] = time.split(':').map(Number);
+  return new Date(y, m - 1, d, h, min);
 }
 
 export function startOfLocalDay(date: Date): Date {

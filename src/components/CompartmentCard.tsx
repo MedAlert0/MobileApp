@@ -16,7 +16,8 @@ export function CompartmentCard({ letter, onPress }: Props) {
         source={require('../../assets/images/plus-circle.png')}
         style={styles.icon}
       />
-      <Text style={styles.text}>Set up compartment {letter}</Text>    </Pressable>
+      <Text style={styles.text}>Set up compartment {letter}</Text>
+    </Pressable>
   );
 }
 

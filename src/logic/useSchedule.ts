@@ -2,12 +2,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { getJson } from '../api/client';
 import {
   addLocalDays,
-  addUtcDays,
+  addDays,
+  localDateTime,
   localDayKey,
+  localMidnight,
   startOfLocalDay,
-  utcDateString,
-  utcDateTime,
-  utcMidnight,
 } from './dates';
 import { logOut } from './logout';
 import { CalendarDose, Medication, ScheduleDay } from './types';
@@ -16,12 +15,16 @@ import { CalendarDose, Medication, ScheduleDay } from './types';
 const INITIAL_PAST_DAYS = 2;
 const INITIAL_FUTURE_DAYS = 7;
 const CHUNK_DAYS = 7;
+// Past loading stops after this many empty chunks in a row that lie before the
+// earliest medication start. History can predate that start (deleted or
+// re-created medications), so the start date alone is not a hard limit.
+const EMPTY_PAST_CHUNKS_TO_STOP = 4;
 
 export type CalendarRow =
   | { kind: 'dose'; key: string; dayKey: string; day: Date; dose: CalendarDose }
   | { kind: 'empty'; key: string; dayKey: string; day: Date };
 
-type Range = { from: string; to: string }; // inclusive UTC dates
+type Range = { from: string; to: string }; // inclusive local dates
 
 class LoggedOutError extends Error {}
 
@@ -36,12 +39,12 @@ async function fetchDoses(from: string, to: string): Promise<CalendarDose[]> {
   }
   const days: ScheduleDay[] = data?.days ?? [];
   return days.flatMap((day) =>
-    day.doses.map((dose) => ({ ...dose, at: utcDateTime(day.date, dose.time) })),
+    day.doses.map((dose) => ({ ...dose, at: localDateTime(day.date, dose.time) })),
   );
 }
 
-// Past stops at the earliest medication start; future stops at the latest end,
-// but only if every medication has an end date.
+// minFrom: earliest medication start (a hint for when past loading may stop).
+// maxTo: latest end, but only if every medication has an end date.
 function getBounds(medications: Medication[]) {
   const starts = medications.map((m) => m.startDate.slice(0, 10)).sort();
   const ends = medications.map((m) => m.endDate?.slice(0, 10) ?? null);
@@ -53,16 +56,15 @@ function getBounds(medications: Medication[]) {
 }
 
 // Builds one row per dose, plus one 'empty' row for days without doses.
-// Only local days fully covered by the fetched UTC range are included, so a
-// day never shows up half-loaded.
+// API dates are local days, so every day in the fetched range is complete.
 function buildRows(
   doses: Map<number, CalendarDose>,
   range: Range,
   hasMorePast: boolean,
   hasMoreFuture: boolean,
 ): CalendarRow[] {
-  const coveredStart = utcMidnight(range.from);
-  const coveredEnd = utcMidnight(addUtcDays(range.to, 1));
+  const coveredStart = localMidnight(range.from);
+  const coveredEnd = localMidnight(addDays(range.to, 1));
 
   const byDay = new Map<string, CalendarDose[]>();
   for (const dose of doses.values()) {
@@ -127,16 +129,25 @@ export function useSchedule(medications: Medication[], medicationsLoaded: boolea
   const [loadingPast, setLoadingPast] = useState(false);
   const [loadingFuture, setLoadingFuture] = useState(false);
   const [error, setError] = useState('');
+  // Ticks every minute so "now" moves on as doses pass.
+  const [minuteTick, setMinuteTick] = useState(0);
+
+  useEffect(() => {
+    const id = setInterval(() => setMinuteTick((t) => t + 1), 60_000);
+    return () => clearInterval(id);
+  }, []);
 
   // Refs mirror state so the scroll callbacks never act on stale values or
   // start two fetches for the same edge.
   const rangeRef = useRef<Range | null>(null);
   const busyPast = useRef(false);
   const busyFuture = useRef(false);
+  const emptyPastStreak = useRef(0);
+  const [pastExhausted, setPastExhausted] = useState(false);
 
   const { minFrom, maxTo } = useMemo(() => getBounds(medications), [medications]);
 
-  const hasMorePast = range !== null && minFrom !== null && range.from > minFrom;
+  const hasMorePast = range !== null && !pastExhausted;
   const hasMoreFuture = range !== null && (maxTo === null || range.to < maxTo);
 
   const mergeDoses = useCallback((incoming: CalendarDose[]) => {
@@ -161,10 +172,9 @@ export function useSchedule(medications: Medication[], medicationsLoaded: boolea
     if (!medicationsLoaded) return;
     let cancelled = false;
 
-    const today = utcDateString(new Date());
-    let from = addUtcDays(today, -INITIAL_PAST_DAYS);
-    if (minFrom && minFrom > from) from = minFrom > today ? today : minFrom;
-    let to = addUtcDays(today, INITIAL_FUTURE_DAYS);
+    const today = localDayKey(new Date());
+    const from = addDays(today, -INITIAL_PAST_DAYS);
+    let to = addDays(today, INITIAL_FUTURE_DAYS);
     if (maxTo && maxTo < to) to = maxTo < today ? today : maxTo;
 
     (async () => {
@@ -177,7 +187,7 @@ export function useSchedule(medications: Medication[], medicationsLoaded: boolea
         const rows = buildRows(
           map,
           initialRange,
-          minFrom !== null && from > minFrom,
+          true,
           maxTo === null || to < maxTo,
         );
         rangeRef.current = initialRange;
@@ -185,6 +195,8 @@ export function useSchedule(medications: Medication[], medicationsLoaded: boolea
         setRange(initialRange);
         setAnchorKey(findAnchorKey(rows));
         setPastRevealed(false);
+        setPastExhausted(false);
+        emptyPastStreak.current = 0;
       } catch (e) {
         if (!cancelled) handleError(e);
       }
@@ -199,6 +211,14 @@ export function useSchedule(medications: Medication[], medicationsLoaded: boolea
   const allRows = useMemo(
     () => (range ? buildRows(doses, range, hasMorePast, hasMoreFuture) : []),
     [doses, range, hasMorePast, hasMoreFuture],
+  );
+
+  // The row that represents the current time, using the same rule as the
+  // row the list opens on. Used by the "jump back to now" button.
+  const nowKey = useMemo(
+    () => findAnchorKey(allRows),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [allRows, minuteTick],
   );
 
   // Until the user nears the top, rows before the anchor are held back so the
@@ -216,17 +236,20 @@ export function useSchedule(medications: Medication[], medicationsLoaded: boolea
       setPastRevealed(true);
       return;
     }
-    if (minFrom === null || current.from <= minFrom) return;
+    if (pastExhausted) return;
 
-    let from = addUtcDays(current.from, -CHUNK_DAYS);
-    if (from < minFrom) from = minFrom;
-    const to = addUtcDays(current.from, -1);
+    const from = addDays(current.from, -CHUNK_DAYS);
+    const to = addDays(current.from, -1);
 
     busyPast.current = true;
     setLoadingPast(true);
     try {
       const fetched = await fetchDoses(from, to);
       mergeDoses(fetched);
+      const beforeAllStarts = minFrom === null || to < minFrom;
+      emptyPastStreak.current =
+        fetched.length === 0 && beforeAllStarts ? emptyPastStreak.current + 1 : 0;
+      if (emptyPastStreak.current >= EMPTY_PAST_CHUNKS_TO_STOP) setPastExhausted(true);
       const next = { ...rangeRef.current!, from };
       rangeRef.current = next;
       setRange(next);
@@ -235,15 +258,15 @@ export function useSchedule(medications: Medication[], medicationsLoaded: boolea
     }
     busyPast.current = false;
     setLoadingPast(false);
-  }, [pastRevealed, minFrom, mergeDoses, handleError]);
+  }, [pastRevealed, pastExhausted, minFrom, mergeDoses, handleError]);
 
   const loadFuture = useCallback(async () => {
     const current = rangeRef.current;
     if (!current || busyFuture.current) return;
     if (maxTo !== null && current.to >= maxTo) return;
 
-    const from = addUtcDays(current.to, 1);
-    let to = addUtcDays(current.to, CHUNK_DAYS);
+    const from = addDays(current.to, 1);
+    let to = addDays(current.to, CHUNK_DAYS);
     if (maxTo !== null && to > maxTo) to = maxTo;
 
     busyFuture.current = true;
@@ -261,5 +284,5 @@ export function useSchedule(medications: Medication[], medicationsLoaded: boolea
     setLoadingFuture(false);
   }, [maxTo, mergeDoses, handleError]);
 
-  return { rows, loading, loadingPast, loadingFuture, error, loadPast, loadFuture };
+  return { rows, nowKey, loading, loadingPast, loadingFuture, error, loadPast, loadFuture };
 }

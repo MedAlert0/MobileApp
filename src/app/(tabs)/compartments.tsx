@@ -1,14 +1,20 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View, Image } from 'react-native';
 import { describeTimes, getCompartmentSlots } from '../../logic/compartments';
 import { useMedications } from '../../logic/useMedications';
 import { deleteMedication } from '@/logic/deleteMedication';
 import { ALL_COMPARTMENTS, setCompartmentsOpen } from '@/logic/setCompartmentsOpen';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { BackgroundCircles } from '../../components/BackgroundCircles';
+import { CompartmentCard } from '../../components/CompartmentCard';
+import { Chip } from '../../components/Chip';
+import { colors } from '../../theme/colors';
+import { MedicationCard } from '../../components/MedicationCard';
 
 export default function CompartmentsScreen() {
   const { medications, loading, reload } = useMedications();
-  
+
   const [error, setError] = useState('');
   const [isOpen, setIsOpen] = useState(false);
   // Numbers of the compartments that are currently open.
@@ -49,47 +55,94 @@ export default function CompartmentsScreen() {
   );
 
   if (loading) {
-    return <Text style={{ padding: 24, paddingTop: 64 }}>Loading…</Text>;
+    return (
+      <SafeAreaView style={styles.screen}>
+        <Text style={styles.loading}>Loading…</Text>
+      </SafeAreaView>
+    );
   }
 
   const slots = getCompartmentSlots(medications);
 
   return (
-    <ScrollView contentContainerStyle={{ padding: 24, paddingTop: 64, gap: 12 }}>
-      <Text style={{ fontSize: 24, fontWeight: '700' }}>Compartments</Text>
-          <Pressable onPress={toggleAllCompartments}>
-            <Text>{isOpen ? 'Close All' : 'Open All'}</Text>
-          </Pressable>
-            {error !== '' && <Text style={{ color: 'red' }}>{error}</Text>}
+    <SafeAreaView style={styles.screen} edges={['top']}>
+      <BackgroundCircles />
 
-      {slots.map((slot) =>
-        slot.medication ? (
-          <View key={slot.letter} style={{ borderWidth: 1, padding: 12 }}>
-            <Text>{slot.letter}</Text>
-            <Text>{slot.medication.name}</Text>
-            <Text>{describeTimes(slot.medication)}</Text>
-            <Pressable onPress={() => toggleCompartment(slot.number)}>
-              <Text>{openNumbers.includes(slot.number) ? 'Close' : 'Open'}</Text>
-            </Pressable>
-                        <Pressable onPress={() => emptyCompartment(slot.medication!.id)}>
-              <Text>Empty compartment</Text>
-            </Pressable>
-          </View>
-        ) : (
-          <Pressable
-            key={slot.letter}
-            style={{ borderWidth: 1, borderStyle: 'dashed', padding: 12 }}
-            onPress={() =>
-              router.push({
-                pathname: '/setup-compartment',
-                params: { compartment: String(slot.number) },
-              })
-            }
-          >
-            <Text>+ Set up compartment {slot.letter}</Text>
-          </Pressable>
-        )
-      )}
-    </ScrollView>
+      <ScrollView contentContainerStyle={styles.content}>
+        <View style={styles.header}>
+          <Text style={styles.title}>Compartments</Text>
+          <Chip label={isOpen ? 'Close all' : 'Open all'} variant="add" onPress={toggleAllCompartments} />
+        </View>
+
+        {error !== '' && <Text style={styles.error}>{error}</Text>}
+
+        {slots.map((slot) =>
+          slot.medication ? (
+            // Full: show what's in it.
+            <MedicationCard
+              key={slot.letter}
+              letter={slot.letter}
+              name={slot.medication.name}
+              times={describeTimes(slot.medication)}
+              isOpen={openNumbers.includes(slot.number)}
+              onToggle={() => toggleCompartment(slot.number)}
+              onEmpty={() => emptyCompartment(slot.medication!.id)}
+              onEdit={() =>
+                  router.push({
+                    pathname: '/setup-compartment',
+                    params: {
+                      compartment: String(slot.number),
+                      id: String(slot.medication!.id),
+                    },
+                  })
+              }
+            />
+
+          ) : (
+            <CompartmentCard
+              key={slot.letter}
+              letter={slot.letter}
+              onPress={() =>
+                router.push({
+                  pathname: '/setup-compartment',
+                  params: { compartment: String(slot.number) },
+                })
+              }
+            />
+          )
+        )}
+      </ScrollView>
+    </SafeAreaView>
   );
 }
+const styles = StyleSheet.create({
+  screen: {
+    flex: 1,
+    backgroundColor: colors.background,
+  },
+  content: {
+    padding: 24,
+    paddingTop: 32,
+    gap: 12,
+  },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 12,
+  },
+  title: {
+    fontSize: 28,
+    fontWeight: '700',
+    color: colors.dark,
+  },
+  error: {
+    fontSize: 14,
+    color: colors.accent,
+  },
+  loading: {
+    padding: 24,
+    fontSize: 15,
+    color: colors.dark,
+  },
+});
