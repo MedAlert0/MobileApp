@@ -1,10 +1,12 @@
-import { router } from 'expo-router';
-import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
+import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { BackgroundCircles } from '../../components/BackgroundCircles';
 import { PrimaryButton } from '../../components/PrimaryButton';
 import { getHomeInfo } from "../../logic/homeInfo";
 import { useMedications } from '../../logic/useMedications';
+import { useMissedDose } from '../../logic/useMissedDose';
 import { colors } from '../../theme/colors';
 
 const steps = [
@@ -14,18 +16,119 @@ const steps = [
 ];
 
 export default function HomeScreen() {
-  const { medications, loading, error } = useMedications();
+  const { medications, loading, error, reload } = useMedications();
+  const { missedDose, missedToday, markHandled, reload: reloadMissed } = useMissedDose();
 
-if (medications.length > 0) {
-  const info = getHomeInfo(medications);
-  return (
-      <View style={{ padding: 24 }}>
+  const [now, setNow] = useState(new Date());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), 60 * 1000);
+    return () => clearInterval(timer);
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      reload();
+      reloadMissed();
+    }, [reload, reloadMissed])
+  );
+
+  if (loading) {
+    return <Text style={{ padding: 24, paddingTop: 64 }}>Loading…</Text>;
+  }
+
+  if (medications.length > 0) {
+    const info = getHomeInfo(medications, now);
+    const missedTimes = missedToday.map((dose) => dose.time); // e.g. ["08:00"]
+    return (
+      <ScrollView contentContainerStyle={{ padding: 24, paddingTop: 64, gap: 12 }}>
+        {error !== '' && <Text style={{ color: 'red' }}>{error}</Text>}
+
         <Text>{info.dateText}</Text>
         <Text>Today's medication</Text>
-        <Text>{info.emptyCompartments} of 6 compartments are empty</Text>
-      </View>
+
+        {missedDose !== null ? (
+          <>
+            {/* Missed dose card */}
+            <View style={{ borderWidth: 1, padding: 12, gap: 4 }}>
+              <Text>NEEDS ATTENTION</Text>
+              <Text>Missed the {missedDose.time} pills</Text>
+              <Text>{missedDose.names}</Text>
+              <Pressable onPress={() => markHandled(missedDose.eventId)}>
+                <Text>Mark as handled</Text>
+              </Pressable>
+            </View>
+
+            {/* Small next dose row */}
+            {info.nextDose !== null && (
+              <View style={{ borderWidth: 1, padding: 12, gap: 4 }}>
+                <Text>Next dose</Text>
+                <Text>
+                  {info.nextDose.time} · {info.nextDose.items.map((item) => item.name).join(' · ')}
+                </Text>
+                {/* "in 3 h 5 min" today, otherwise "Tomorrow" or a date */}
+                <Text>
+                  {info.nextDose.countdown !== '' ? info.nextDose.countdown : info.nextDose.dayLabel}
+                </Text>
+              </View>
+            )}
+          </>
+        ) : (
+          info.nextDose !== null && (
+            /* Next dose card */
+            <View style={{ borderWidth: 1, padding: 12, gap: 4 }}>
+              <Text>
+                NEXT DOSE{info.nextDose.countdown !== '' && ` · ${info.nextDose.countdown.toUpperCase()}`}
+              </Text>
+              <Text>{info.nextDose.dayLabel} · {info.nextDose.time}</Text>
+              {info.nextDose.items.map((item) => (
+                <Text key={item.letter}>
+                  {item.letter} · {item.name} · {item.pills} {item.pills === 1 ? 'pill' : 'pills'}
+                </Text>
+              ))}
+            </View>
+          )
+        )}
+
+        {/* Today's list */}
+        <View style={{ borderWidth: 1, padding: 12, gap: 8 }}>
+          <Text style={{ fontWeight: '700' }}>Today</Text>
+          {info.todayDoses.length === 0 && <Text>No doses today</Text>}
+          {info.todayDoses.map((dose) => {
+            const missed = missedTimes.includes(dose.time);
+            return (
+              <View key={dose.time}>
+                <Text>
+                  {missed ? '!' : dose.isPast ? '●' : '○'} {dose.time}  {dose.items.map((item) => item.name).join(' · ')}
+                </Text>
+                {missed && <Text>Missed · not taken</Text>}
+              </View>
+            );
+          })}
+        </View>
+
+        {/* Runs low warnings */}
+        {info.lowStock.map((low) => (
+          <View key={low.letter} style={{ borderWidth: 1, borderColor: 'red', padding: 12 }}>
+            <Text style={{ fontWeight: '700' }}>{low.name} runs low</Text>
+            <Text>{low.pillsLeft} pills left · enough for {low.daysLeft} {low.daysLeft === 1 ? 'day' : 'days'}</Text>
+          </View>
+        ))}
+
+        {/* Free compartments */}
+        {info.emptyCompartments > 0 ? (
+          <Pressable
+            style={{ borderWidth: 1, borderStyle: 'dashed', padding: 12 }}
+            onPress={() => router.push('/compartments')}
+          >
+            <Text style={{ fontWeight: '700' }}>+ Set up another compartment</Text>
+            <Text>{info.emptyCompartments} of 6 compartments are empty</Text>
+          </Pressable>
+        ) : (
+          <Text>6 of 6 compartments are full</Text>
+        )}
+      </ScrollView>
     );
-}
+  }
 
   return (
     <View style={styles.screen}>
