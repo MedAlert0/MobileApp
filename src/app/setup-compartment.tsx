@@ -16,12 +16,35 @@ import { TimePicker } from '../components/TimePicker';
 import { DatePicker, fromDateText, shortDate } from '../components/DatePicker';
 import { BackgroundCircles } from '../components/BackgroundCircles';
 
+const MAX_PILLS = 70;
+const MAX_PER_DOSE = 10;
+const MAX_TIMES_PER_DAY = 10;
+const MAX_NAME_LENGTH = 100;
+const MAX_INTERVAL_DAYS = 30;
+
 function toServerDate(text: string): string {
   const [day, month, year] = text.split('/');
   return `${year}-${month}-${day}`;
 }
 
-// One row in the summary card: label left, value right
+function isValidDate(text: string): boolean {
+  const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(text);
+  if (!match) return false;
+  const day = Number(match[1]);
+  const month = Number(match[2]);
+  const year = Number(match[3]);
+  const date = new Date(year, month - 1, day);
+  return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day;
+}
+
+function isWholeNumber(text: string, min: number): boolean {
+  return /^\d+$/.test(text) && Number(text) >= min;
+}
+
+function isValidTime(text: string): boolean {
+  return /^([01]\d|2[0-3]):[0-5]\d$/.test(text);
+}
+
 function SummaryRow({ label, value }: { label: string; value: string }) {
   return (
     <View style={styles.summaryRow}>
@@ -53,14 +76,92 @@ export default function SetupCompartmentScreen() {
   const [error, setError] = useState('');
   const [saved, setSaved] = useState(false);
 
+  // Counts the pills needed from start date to end date.
+  // Doses whose time has already passed (e.g. today's 08:00 when it's now 10:00) are not counted.
   function calcPillsNeeded(): number {
-    const start = new Date(toServerDate(startDate)).getTime();
-    const end = new Date(toServerDate(endDate)).getTime();
-    const days = Math.round((end - start) / (24 * 60 * 60 * 1000)) + 1;
+    const [startDay, startMonth, startYear] = startDate.split('/').map(Number);
+    const [endDay, endMonth, endYear] = endDate.split('/').map(Number);
+    const lastDay = new Date(endYear, endMonth - 1, endDay);
     const every = everyDay ? 1 : Number(intervalDays);
-    const intakeDays = Math.ceil(days / every);
-    const timesPerDay = times.split(',').length;
-    return intakeDays * timesPerDay * Number(pillsPerDose);
+    const timeList = times.split(',').map((t) => t.trim());
+    const now = new Date();
+
+    let doses = 0;
+    // start on the start date and jump `every` days each round, until we pass the end date
+    for (let day = new Date(startYear, startMonth - 1, startDay); day <= lastDay; day.setDate(day.getDate() + every)) {
+      for (const time of timeList) {
+        const [hour, minute] = time.split(':').map(Number);
+        const doseTime = new Date(day.getFullYear(), day.getMonth(), day.getDate(), hour, minute);
+        if (doseTime > now) doses++; 
+      }
+    }
+    return doses * Number(pillsPerDose);
+  }
+
+  // How many pills the user actually puts in the compartment
+  function pillsToInsert(): number {
+    if (ongoing) return Number(pills);
+    const needed = calcPillsNeeded();
+    if (needed > MAX_PILLS) return MAX_PILLS; // doesn't fit: they fill it to the max
+    return fewer ? Number(pills) : needed;
+  }
+  function checkStep(): string {
+    if (step === 1) {
+      if (name.trim() === '') return 'Please enter the medicine name.';
+      if (name.trim().length > MAX_NAME_LENGTH) return `The medicine name can be at most ${MAX_NAME_LENGTH} characters.`;
+      if (!isWholeNumber(pillsPerDose, 1) || Number(pillsPerDose) > MAX_PER_DOSE) {
+        return `Pills per dose must be a whole number from 1 to ${MAX_PER_DOSE}.`;
+      }
+    }
+
+    if (step === 2) {
+      if (timeList.length === 0) return 'Add at least one time.';
+      if (!timeList.every(isValidTime)) return 'One of the times is not valid.';
+      if (timeList.length > MAX_TIMES_PER_DAY) return `You can add at most ${MAX_TIMES_PER_DAY} times per day.`;
+      if (!everyDay && (!isWholeNumber(intervalDays, 2) || Number(intervalDays) > MAX_INTERVAL_DAYS)) {
+        return `Every how many days must be a whole number from 2 to ${MAX_INTERVAL_DAYS}.`;
+      }
+    }
+
+    if (step === 3) {
+      if (startDate === '') return 'Choose a start date.';
+      if (!isValidDate(startDate)) return 'Start date is not a real date.';
+      if (ongoing === null) return 'Choose when it ends.';
+      if (ongoing === false) {
+        if (endDate === '') return 'Choose an end date.';
+        if (!isValidDate(endDate)) return 'End date is not a real date.';
+        if (toServerDate(endDate) < toServerDate(startDate)) return 'The end date is before the start date.';
+        if (calcPillsNeeded() === 0) return 'All doses in this period are already in the past.';
+      }
+    }
+
+    if (step === 4) {
+      if (ongoing) {
+        if (!isWholeNumber(pills, 1) || Number(pills) > MAX_PILLS) {
+          return `Enter how many pills you are putting in (1 to ${MAX_PILLS}).`;
+        }
+      } else {
+        const needed = calcPillsNeeded();
+        if (needed <= MAX_PILLS && fewer && (!isWholeNumber(pills, 1) || Number(pills) > needed)) {
+          return `Enter how many pills you are putting in (1 to ${needed}).`;
+        }
+      }
+    }
+
+    return '';
+  }
+
+  function goNext() {
+    const problem = checkStep();
+    if (problem !== '') {
+      setError(problem);
+      return;
+    }
+    if (step === 3 && pills === '') {
+      setPills(ongoing ? '30' : String(Math.max(calcPillsNeeded() - 1, 1)));
+    }
+    setError('');
+    setStep(step + 1);
   }
 
   const pillLabel = `${name} · ${pillsPerDose} ${pillsPerDose === '1' ? 'pill' : 'pills'}`;
@@ -80,42 +181,12 @@ export default function SetupCompartmentScreen() {
   }
 
   function goBack() {
+    setError('');
     if (step > 1) setStep(step - 1);
     else if (router.canGoBack()) router.back();
     // No history after a web refresh or deep link, so back would do nothing.
     else router.replace('/compartments');
   }
-
-  function goNext() {
-    if (step === 2 && timeList.length === 0) {
-      setError('Add at least one time');
-      return;
-    }
-    if (step === 3 && startDate === '') {
-      setError('Choose a start date');
-      return;
-    }
-    if (step === 3 && ongoing === null) {
-      setError('Choose when it ends');
-      return;
-    }
-    if (step === 3 && ongoing === false && endDate === '') {
-      setError('Choose an end date');
-      return;
-    }
-    const start = fromDateText(startDate);
-    const end = fromDateText(endDate);
-    if (step === 3 && ongoing === false && start && end && end < start) {
-      setError('The end date is before the start date');
-      return;
-    }
-    if (step === 3 && pills === '') {
-      setPills(ongoing ? '30' : String(Math.max(calcPillsNeeded() - 1, 1)));
-    }
-    setError('');
-    setStep(step + 1);
-  }
-
 
   function summaryText() {
     const start = fromDateText(startDate);
@@ -143,17 +214,23 @@ export default function SetupCompartmentScreen() {
   const enough = ongoing ? enoughUntil() : null;
 
   async function handleSave() {
-    const needed = calcPillsNeeded();
-    const inserted = ongoing || fewer ? Number(pills) : needed;
+    const problem = checkStep();
+    if (problem !== '') {
+      setError(problem);
+      return;
+    }
+    setError('');
+
+    const inserted = pillsToInsert();
 
     const result = await saveMedication({
-      name: name,
+      name: name.trim(),
       compartment: compartment,
       dosagePerIntake: Number(pillsPerDose),
       safe_timeframeHours: 2,
       startDate: toServerDate(startDate),
       endDate: ongoing ? null : toServerDate(endDate),
-      scheduled_amount: ongoing ? inserted : needed,
+      scheduled_amount: ongoing ? inserted : calcPillsNeeded(),
       inserted_amount: inserted,
       frequencyType: everyDay ? 'daily' : 'interval',
       intervalDays: everyDay ? 0 : Number(intervalDays),
@@ -329,6 +406,11 @@ export default function SetupCompartmentScreen() {
                   <Text style={styles.cardBig}>{calcPillsNeeded()} pills</Text>
                 </View>
 
+                {calcPillsNeeded() > MAX_PILLS ? (
+                  <Text style={styles.hint}>
+                    A compartment holds at most {MAX_PILLS} pills. Put in {MAX_PILLS}.
+                  </Text>
+                ) : (
                 <View style={styles.group}>
                   <Text style={styles.label}>Are you putting in all {calcPillsNeeded()}?</Text>
                   <Option
@@ -347,6 +429,7 @@ export default function SetupCompartmentScreen() {
                     </View>
                   )}
                 </View>
+                )}
               </>
             )}
           </>
