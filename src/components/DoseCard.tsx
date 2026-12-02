@@ -1,4 +1,4 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { letterFor } from '../logic/compartments';
 import { formatLocalTime } from '../logic/dates';
 import { CalendarDose } from '../logic/types';
@@ -11,10 +11,13 @@ type Props = {
 const SHOW_STATUS_TEXT = true;
 
 const STATUS_TEXT: Record<string, string> = {
+  upcoming: 'Upcoming',
+  pending: 'Due now',
+  started: 'Taking now',
   taken: 'Taken',
   missed: 'Missed',
-  upcoming: 'Upcoming',
 };
+
 // One scheduled dose in the calendar. Layout/spacing only; final visuals TBD.
 export function DoseCard({ dose }: Props) {
   const time = formatLocalTime(dose.at);
@@ -32,6 +35,7 @@ export function DoseCard({ dose }: Props) {
               styles.card,
               status === 'missed' && styles.cardMissed,
               status === 'taken' && styles.cardTaken,
+              status === 'pending' && styles.cardPending,
             ]}
           >
             <View style={[styles.stripe, { backgroundColor: compartmentColors[letter] ?? colors.dark }]} />
@@ -42,9 +46,14 @@ export function DoseCard({ dose }: Props) {
                 Compartment {letter} · {pill.quantity} {pill.quantity === 1 ? 'pill' : 'pills'}
               </Text>
             </View>
-                         {SHOW_STATUS_TEXT && (
-              <Text style={[styles.statusText, status === 'missed' && styles.statusTextMissed]}>
-                {STATUS_TEXT[status] ?? status}
+            {SHOW_STATUS_TEXT && (
+              <Text
+                style={[
+                  styles.statusText,
+                  status === 'missed' && styles.statusTextMissed,
+                  status === 'pending' && styles.statusTextPending,
+                ]}
+              >                {STATUS_TEXT[status] ?? status}
               </Text>
             )}
             <View
@@ -53,11 +62,15 @@ export function DoseCard({ dose }: Props) {
                 status === 'taken' && styles.iconTaken,
                 status === 'missed' && styles.iconMissed,
                 status === 'upcoming' && styles.iconUpcoming,
+                status === 'pending' && styles.iconPending,
+                status === 'started' && styles.iconStarted,
               ]}
             >
               {status === 'taken' && <Text style={styles.iconText}>✓</Text>}
               {status === 'missed' && <Text style={styles.iconText}>!</Text>}
-            </View>
+              {status === 'pending' && <View style={styles.pendingDot} />}
+              {status === 'started' && <ActivityIndicator size="small" color={colors.surface} />}
+               </View>
           </View>
         );
 
@@ -105,7 +118,7 @@ const styles = StyleSheet.create({
     color: colors.dark,
     opacity: 0.6,
   },
-    cardMissed: {
+  cardMissed: {
     backgroundColor: colors.missedTint,
   },
   cardTaken: {
@@ -144,5 +157,28 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '700',
     color: colors.surface,
+  },
+  cardPending: {
+    borderWidth: 1.5,
+    borderColor: colors.dark,
+  },
+  statusTextPending: {
+    fontWeight: '600',
+    opacity: 1,
+  },
+  iconPending: {
+    borderWidth: 2,
+    borderColor: colors.dark,
+  },
+  pendingDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: colors.dark,
+  },
+  iconStarted: {
+    borderWidth: 3,
+    borderColor: colors.dark,
+    borderTopColor: 'transparent',
   },
 });
