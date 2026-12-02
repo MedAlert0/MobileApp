@@ -20,5 +20,17 @@ export const colors = {
   danger: '#c4161c',       // missed dose, errors, delete
 
   border: '#E8D6CF',      // input fields
+  
+  missedTint: '#ffe9cb',
 }
+
+export const compartmentColors: Record<string, string> = {
+  A: '#3B0016',
+  B: '#5D1814',
+  C: '#812922', 
+  D: '#A14036', 
+  E: '#B86251', 
+  F: '#C38D79',
+};
+
 

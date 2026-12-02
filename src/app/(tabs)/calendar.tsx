@@ -1,12 +1,12 @@
 import { useCallback, useRef, useState } from 'react';
 import {
-    ActivityIndicator,
-    FlatList,
-    FlatListProps,
-    ListRenderItem,
-    StyleSheet,
-    Text,
-    View,
+  ActivityIndicator,
+  FlatList,
+  FlatListProps,
+  ListRenderItem,
+  StyleSheet,
+  Text,
+  View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { DayLabel } from '../../components/DayLabel';
@@ -74,19 +74,30 @@ export default function CalendarScreen() {
   const topIndex = topRowKey ? rows.findIndex((r) => r.key === topRowKey) : -1;
   const pinnedDay = topIndex > 0 && !isFirstOfDay(rows, topIndex) ? rows[topIndex].day : null;
 
+  const headerDay = topIndex >= 0 ? rows[topIndex].day : new Date();
+  const monthText = headerDay.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+
   const renderItem = useCallback<ListRenderItem<CalendarRow>>(
     ({ item, index }) => {
       const first = isFirstOfDay(rows, index);
+      const isNow = item.key === nowKey;
+      const nowTime = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
       return (
         <View style={[styles.row, first && styles.firstOfDay]}>
           <View style={styles.dateColumn}>{first && <DayLabel day={item.day} />}</View>
           <View style={styles.content}>
+            {isNow && (
+              <View style={styles.nowRow}>
+                <Text style={styles.nowText}>Now · {nowTime}</Text>
+                <View style={styles.nowLine} />
+              </View>
+            )}
             {item.kind === 'dose' ? <DoseCard dose={item.dose} /> : <EmptyDay />}
           </View>
         </View>
       );
     },
-    [rows],
+    [rows, nowKey],
   );
 
   if (loading) {
@@ -99,6 +110,10 @@ export default function CalendarScreen() {
 
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
+      <View style={styles.header}>
+        <Text style={styles.title}>Calendar</Text>
+        <Text style={styles.month}>{monthText}</Text>
+      </View>
       {error !== '' && <Text style={styles.error}>{error}</Text>}
       <View style={styles.flex}>
         <FlatList
@@ -134,7 +149,8 @@ export default function CalendarScreen() {
 
 const styles = StyleSheet.create({
   screen: {
-    flex: 1
+    flex: 1,
+    backgroundColor: colors.background,
   },
   flex: {
     flex: 1,
@@ -173,5 +189,37 @@ const styles = StyleSheet.create({
   error: {
     padding: 12,
     color: colors.danger,
+  },
+  header: {
+    paddingHorizontal: 24,
+    paddingTop: 16,
+    paddingBottom: 8,
+  },
+  title: {
+    fontSize: 32,
+    fontWeight: '700',
+    color: colors.dark,
+  },
+  month: {
+    fontSize: 14,
+    fontWeight: '500',
+    color: colors.dark,
+    opacity: 0.6,
+  },
+    nowRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 8,
+  },
+  nowText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: colors.danger,
+  },
+  nowLine: {
+    flex: 1,
+    height: 1.5,
+    backgroundColor: colors.danger,
   },
 });
