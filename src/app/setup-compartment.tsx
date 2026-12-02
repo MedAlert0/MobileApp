@@ -1,10 +1,20 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View, Image } from 'react-native';
 import { Field } from '../components/Field';
 import { PrimaryButton } from '../components/PrimaryButton';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { StepHeader } from '../components/StepHeader';
+import { colors } from '../theme/colors';
 import { letterFor } from '../logic/compartments';
 import { saveMedication } from '../logic/saveMedication';
+import { ContextPill } from '../components/ContextPill';
+import { Stepper } from '../components/Stepper';
+import { Option } from '../components/Option';
+import { Chip } from '../components/Chip';
+import { TimePicker } from '../components/TimePicker';
+import { DatePicker, fromDateText, shortDate } from '../components/DatePicker';
+import { BackgroundCircles } from '../components/BackgroundCircles';
 
 const MAX_PILLS = 70;
 const MAX_PER_DOSE = 10;
@@ -35,12 +45,12 @@ function isValidTime(text: string): boolean {
   return /^([01]\d|2[0-3]):[0-5]\d$/.test(text);
 }
 
-// Button for selecting a choice
-function Choice({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {
+function SummaryRow({ label, value }: { label: string; value: string }) {
   return (
-    <Pressable onPress={onPress} style={{ paddingVertical: 8 }}>
-      <Text>{selected ? '●' : '○'} {label}</Text>
-    </Pressable>
+    <View style={styles.summaryRow}>
+      <Text style={styles.rowLabel}>{label}</Text>
+      <Text style={styles.rowValue}>{value}</Text>
+    </View>
   );
 }
 
@@ -53,12 +63,13 @@ export default function SetupCompartmentScreen() {
 
   const [name, setName] = useState('');
   const [pillsPerDose, setPillsPerDose] = useState('1');
-  const [times, setTimes] = useState('08:00, 20:00');
+  const [times, setTimes] = useState('');
   const [everyDay, setEveryDay] = useState(true);
   const [intervalDays, setIntervalDays] = useState('2');
   const [startDate, setStartDate] = useState('');
-  const [ongoing, setOngoing] = useState(false);
+  const [ongoing, setOngoing] = useState<boolean | null>(null);
   const [endDate, setEndDate] = useState('');
+
   const [pills, setPills] = useState('');
   const [fewer, setFewer] = useState(false);
 
@@ -104,20 +115,22 @@ export default function SetupCompartmentScreen() {
     }
 
     if (step === 2) {
-      const timeList = times.split(',').map((t) => t.trim());
-      if (!timeList.every(isValidTime)) return 'Write the times like 08:00, 20:00 (24-hour clock, separated by commas).';
+      if (timeList.length === 0) return 'Add at least one time.';
+      if (!timeList.every(isValidTime)) return 'One of the times is not valid.';
       if (timeList.length > MAX_TIMES_PER_DAY) return `You can add at most ${MAX_TIMES_PER_DAY} times per day.`;
-      if (new Set(timeList).size !== timeList.length) return 'Each time can only be added once.';
       if (!everyDay && (!isWholeNumber(intervalDays, 2) || Number(intervalDays) > MAX_INTERVAL_DAYS)) {
         return `Every how many days must be a whole number from 2 to ${MAX_INTERVAL_DAYS}.`;
       }
     }
 
     if (step === 3) {
-      if (!isValidDate(startDate)) return 'Start date must be a real date written as dd/mm/yyyy.';
-      if (!ongoing) {
-        if (!isValidDate(endDate)) return 'End date must be a real date written as dd/mm/yyyy.';
-        if (toServerDate(endDate) < toServerDate(startDate)) return 'End date can\'t be before the start date.';
+      if (startDate === '') return 'Choose a start date.';
+      if (!isValidDate(startDate)) return 'Start date is not a real date.';
+      if (ongoing === null) return 'Choose when it ends.';
+      if (ongoing === false) {
+        if (endDate === '') return 'Choose an end date.';
+        if (!isValidDate(endDate)) return 'End date is not a real date.';
+        if (toServerDate(endDate) < toServerDate(startDate)) return 'The end date is before the start date.';
         if (calcPillsNeeded() === 0) return 'All doses in this period are already in the past.';
       }
     }
@@ -144,15 +157,61 @@ export default function SetupCompartmentScreen() {
       setError(problem);
       return;
     }
+    if (step === 3 && pills === '') {
+      setPills(ongoing ? '30' : String(Math.max(calcPillsNeeded() - 1, 1)));
+    }
     setError('');
     setStep(step + 1);
+  }
+
+  const pillLabel = `${name} · ${pillsPerDose} ${pillsPerDose === '1' ? 'pill' : 'pills'}`;
+  const [showTimes, setShowTimes] = useState(false);
+
+  const timeList = times.split(',').map((t) => t.trim()).filter((t) => t !== '');
+
+  function removeTime(time: string) {
+    setTimes(timeList.filter((t) => t !== time).join(', '));
+  }
+
+  function addTime(time: string) {
+    if (!timeList.includes(time)) {
+      setTimes([...timeList, time].sort().join(', '));
+    }
+    setShowTimes(false);
   }
 
   function goBack() {
     setError('');
     if (step > 1) setStep(step - 1);
-    else router.back();
+    else if (router.canGoBack()) router.back();
+    // No history after a web refresh or deep link, so back would do nothing.
+    else router.replace('/compartments');
   }
+
+  function summaryText() {
+    const start = fromDateText(startDate);
+    const end = fromDateText(endDate);
+    if (!start || !end) return '';
+    const days = Math.round((end.getTime() - start.getTime()) / (24 * 60 * 60 * 1000)) + 1;
+    const every = everyDay ? 1 : Number(intervalDays);
+    const doses = Math.ceil(days / every) * timeList.length;
+    return `${days} ${days === 1 ? 'day' : 'days'} · ${doses} doses in total`;
+  }
+
+  function enoughUntil() {
+    const start = fromDateText(startDate);
+    if (!start) return null;
+    const perDay = Number(pillsPerDose) * timeList.length;
+    const intakeDays = Math.floor(Number(pills) / perDay);
+    if (intakeDays === 0) return null;
+    const every = everyDay ? 1 : Number(intervalDays);
+
+    const last = new Date(start);
+    last.setDate(start.getDate() + (intakeDays - 1) * every);
+    return last;
+  }
+
+  const enough = ongoing ? enoughUntil() : null;
 
   async function handleSave() {
     const problem = checkStep();
@@ -183,90 +242,363 @@ export default function SetupCompartmentScreen() {
   }
 
   if (saved) {
+    const start = fromDateText(startDate);
+    const end = fromDateText(endDate);
+    const howOften = everyDay ? 'every day' : `every ${intervalDays} days`;
+    const howLong = ongoing
+      ? `From ${start ? shortDate(start) : ''} · ongoing`
+      : `${start ? shortDate(start) : ''} – ${end ? shortDate(end) : ''}`;
+    const inCompartment = ongoing || fewer ? Number(pills) : calcPillsNeeded();
+
     return (
-      <View style={{ flex: 1, justifyContent: 'center', padding: 24, gap: 12 }}>
-        <Text style={{ fontSize: 22, fontWeight: '700' }}>Compartment {letter} is set up</Text>
-        <PrimaryButton title="Go to Home" onPress={() => router.replace('/home')} />
-        <Pressable onPress={() => router.replace('/compartments')}>
-          <Text>Set up another compartment</Text>
-        </Pressable>
-      </View>
+      <SafeAreaView style={styles.screen}>
+        <BackgroundCircles />
+
+        <ScrollView contentContainerStyle={styles.doneContent}>
+          <View style={styles.doneTop}>
+            <Image source={require('../../assets/images/Check.png')} style={styles.checkIcon} />
+            <Text style={styles.doneTitle}>Compartment {letter} is set up</Text>
+            <Text style={styles.doneText}>
+              MedAlert will send the reminders and let you know if a dose is missed.
+            </Text>
+          </View>
+
+          <View style={styles.summary}>
+            <ContextPill letter={letter} label={pillLabel} />
+            <SummaryRow label="When" value={`${timeList.join(', ')} · ${howOften}`} />
+            <SummaryRow label="How long" value={howLong} />
+            <SummaryRow label="In compartment" value={`${inCompartment} pills`} />
+          </View>
+        </ScrollView>
+
+        <View style={styles.doneFooter}>
+          <PrimaryButton title="Go to Home" onPress={() => router.replace('/home')} />
+          <Pressable onPress={() => router.replace('/compartments')} style={styles.linkButton}>
+            <Text style={styles.link}>Set up another compartment</Text>
+          </Pressable>
+        </View>
+      </SafeAreaView>
     );
   }
 
   return (
-    <ScrollView contentContainerStyle={{ padding: 24, paddingTop: 64, gap: 12 }}>
-      <Pressable onPress={goBack}>
-        <Text>‹ Back</Text>
-      </Pressable>
-      <Text>Step {step} of 4</Text>
+    <SafeAreaView style={styles.screen}>
+      <View style={styles.header}>
+        <StepHeader step={step} onBack={goBack} />
+      </View>
 
-      {step === 1 && (
-        <>
-          <Text style={{ fontWeight: '700' }}>What goes in compartment {letter}?</Text>
-          <Field label="Medicine name" placeholder="Vitamin D" value={name} onChangeText={setName} />
-          <Field label="Pills per dose" keyboardType="number-pad" value={pillsPerDose} onChangeText={setPillsPerDose} />
-        </>
-      )}
+      <ScrollView contentContainerStyle={styles.content}>
 
-      {step === 2 && (
-        <>
-          <Text style={{ fontWeight: '700' }}>When should it be taken?</Text>
-          <Field label="Times (separate with commas)" placeholder="08:00, 20:00" value={times} onChangeText={setTimes} />
-          <Choice label="Every day" selected={everyDay} onPress={() => setEveryDay(true)} />
-          <Choice label="Every few days" selected={!everyDay} onPress={() => setEveryDay(false)} />
-          {!everyDay && (
-            <Field label="Every how many days?" keyboardType="number-pad" value={intervalDays} onChangeText={setIntervalDays} />
-          )}
-        </>
-      )}
+        {step === 1 && (
+          <>
+            <View style={styles.intro}>
+              <ContextPill letter={letter} label={`Compartment ${letter}`} />
+              <Text style={styles.title}>What goes in compartment {letter}?</Text>
+            </View>
 
-      {step === 3 && (
-        <>
-          <Text style={{ fontWeight: '700' }}>For how long?</Text>
-          <Field label="Start date" placeholder="dd/mm/yyyy" value={startDate} onChangeText={setStartDate} />
-          <Choice label="On a specific date" selected={!ongoing} onPress={() => setOngoing(false)} />
-          {!ongoing && <Field label="End date" placeholder="dd/mm/yyyy" value={endDate} onChangeText={setEndDate} />}
-          <Choice label="Ongoing" selected={ongoing} onPress={() => setOngoing(true)} />
-        </>
-      )}
+            <Field label="Medicine name" placeholder="e.g. Vitamin D" value={name} onChangeText={setName} />
 
-      {step === 4 && (
-        <>
-          <Text style={{ fontWeight: '700' }}>Fill compartment {letter}</Text>
+            <View style={styles.group}>
+              <Text style={styles.label}>Pills per dose</Text>
+              <Stepper
+                value={Number(pillsPerDose)}
+                onChange={(n) => setPillsPerDose(String(n))}
+                min={1}
+              />
+            </View>
+          </>
+        )}
 
-          {ongoing && (
-            <Field label="How many pills are you putting in?" keyboardType="number-pad" value={pills} onChangeText={setPills} />
-          )}
+        {step === 2 && (
+          <>
+            <View style={styles.intro}>
+              <ContextPill letter={letter} label={pillLabel} />
+              <Text style={styles.title}>When should it be taken?</Text>
+            </View>
 
-          {!ongoing && calcPillsNeeded() > MAX_PILLS && (
-            <>
-              <Text>You need {calcPillsNeeded()} pills, but a compartment holds at most {MAX_PILLS}.</Text>
-              <Text>Put in {MAX_PILLS} pills.</Text>
-            </>
-          )}
+            <View style={styles.group}>
+              <Text style={styles.label}>Times</Text>
+              <View style={styles.chips}>
+                {timeList.map((time) => (
+                  <Chip key={time} label={`${time} ×`} onPress={() => removeTime(time)} />
+                ))}
+                <Chip label="+ Add time" variant="add" onPress={() => setShowTimes(!showTimes)} />
+              </View>
 
-          {!ongoing && calcPillsNeeded() <= MAX_PILLS && (
-            <>
-              <Text>You need {calcPillsNeeded()} pills</Text>
-              <Text>Are you putting in all {calcPillsNeeded()}?</Text>
-              <Choice label="Yes" selected={!fewer} onPress={() => setFewer(false)} />
-              <Choice label="No, I'll put in fewer" selected={fewer} onPress={() => setFewer(true)} />
-              {fewer && (
-                <Field label="How many pills are you putting in?" keyboardType="number-pad" value={pills} onChangeText={setPills} />
+              {(showTimes || timeList.length === 0) && <TimePicker onAdd={addTime} />}
+
+            </View>
+            <View style={styles.group}>
+              <Text style={styles.label}>How often</Text>
+              <Option label="Every day" selected={everyDay} onPress={() => setEveryDay(true)} />
+              <Option label="Every few days" selected={!everyDay} onPress={() => setEveryDay(false)} />
+              {!everyDay && (
+                <View style={styles.interval}>
+                  <Text style={styles.intervalText}>Every</Text>
+                  <Stepper
+                    value={Number(intervalDays)}
+                    onChange={(n) => setIntervalDays(String(n))}
+                    min={2}
+                  />
+                  <Text style={styles.intervalText}>days</Text>
+                </View>
               )}
-            </>
-          )}
-        </>
-      )}
+            </View>
+          </>
+        )}
 
-      {error !== '' && <Text style={{ color: 'red' }}>{error}</Text>}
+        {step === 3 && (
+          <>
+            <View style={styles.intro}>
+              <ContextPill letter={letter} label={pillLabel} />
+              <Text style={styles.title}>For how long?</Text>
+            </View>
 
-      {step < 4 ? (
-        <PrimaryButton title="Next" onPress={goNext} />
-      ) : (
-        <PrimaryButton title="Save" onPress={handleSave} />
-      )}
-    </ScrollView>
+            <DatePicker label="Start date" value={startDate} onChange={setStartDate} minDate={new Date()} />
+
+            <View style={styles.group}>
+              <Text style={styles.label}>End</Text>
+              <Option label="On a specific date" selected={ongoing === false} onPress={() => setOngoing(false)} />
+              {ongoing === false && (
+                <>
+                  <DatePicker
+                    label="End date"
+                    value={endDate}
+                    onChange={setEndDate}
+                    minDate={fromDateText(startDate) ?? new Date()}
+                  />
+                  {startDate !== '' && endDate !== '' && <Text style={styles.hint}>{summaryText()}</Text>}
+                </>
+              )}
+
+              <Option label="Ongoing" selected={ongoing === true} onPress={() => setOngoing(true)} />
+              {ongoing === true && <Text style={styles.hint}>No end date. You can stop it any time.</Text>}
+            </View>
+          </>
+        )}
+
+        {step === 4 && (
+          <>
+            <View style={styles.intro}>
+              <ContextPill letter={letter} label={pillLabel} />
+              <Text style={styles.title}>Fill compartment {letter}</Text>
+            </View>
+
+            {ongoing && (
+              <View style={styles.group}>
+                <Text style={styles.label}>How many pills are you putting in?</Text>
+                <View style={styles.card}>
+                  <Stepper value={Number(pills)} onChange={(n) => setPills(String(n))} min={1} />
+                  <Text style={styles.cardSmall}>pills</Text>
+                </View>
+                {enough && (
+                  <View style={styles.enough}>
+                    <Text style={styles.enoughTitle}>Enough until {shortDate(enough)}</Text>
+                  </View>
+                )}
+              </View>
+            )}
+
+            {!ongoing && (
+              <>
+                <View style={styles.card}>
+                  <Text style={styles.cardSmall}>You need</Text>
+                  <Text style={styles.cardBig}>{calcPillsNeeded()} pills</Text>
+                </View>
+
+                {calcPillsNeeded() > MAX_PILLS ? (
+                  <Text style={styles.hint}>
+                    A compartment holds at most {MAX_PILLS} pills. Put in {MAX_PILLS}.
+                  </Text>
+                ) : (
+                <View style={styles.group}>
+                  <Text style={styles.label}>Are you putting in all {calcPillsNeeded()}?</Text>
+                  <Option
+                    label={`Yes, I'll put in ${calcPillsNeeded()}`}
+                    selected={!fewer}
+                    onPress={() => setFewer(false)}
+                  />
+                  <Option label="No, I'll put in fewer" selected={fewer} onPress={() => setFewer(true)} />
+                  {fewer && (
+                    <View style={styles.fewer}>
+                      <Text style={styles.hint}>How many are you putting in?</Text>
+                      <View style={styles.interval}>
+                        <Stepper value={Number(pills)} onChange={(n) => setPills(String(n))} min={1} />
+                        <Text style={styles.intervalText}>pills</Text>
+                      </View>
+                    </View>
+                  )}
+                </View>
+                )}
+              </>
+            )}
+          </>
+        )}
+
+        {error !== '' && <Text style={{ color: 'red' }}>{error}</Text>}
+
+      </ScrollView>
+
+      <View style={styles.footer}>
+        {step < 4 ? (
+          <PrimaryButton title="Next" onPress={goNext} />
+        ) : (
+          <PrimaryButton title="Save" onPress={handleSave} />
+        )}
+      </View>
+    </SafeAreaView>
   );
 }
+const styles = StyleSheet.create({
+  screen: {
+    flex: 1,
+    backgroundColor: colors.background,
+  },
+  header: {
+    paddingHorizontal: 24,
+    paddingTop: 8,
+  },
+  content: {
+    padding: 24,
+    gap: 24,
+  },
+  footer: {
+    paddingHorizontal: 24,
+    paddingBottom: 16,
+  },
+  intro: {
+    gap: 16,
+    alignItems: 'flex-start',
+  },
+  title: {
+    fontSize: 24,
+    fontWeight: '700',
+    color: colors.dark,
+  },
+  group: {
+    gap: 8,
+  },
+  label: {
+    fontSize: 14,
+    fontWeight: '500',
+    color: colors.dark,
+  },
+  interval: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: 16,
+  },
+  intervalText: {
+    fontSize: 14,
+    color: colors.dark,
+  },
+  chips: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  hint: {
+    fontSize: 13,
+    color: colors.dark,
+    opacity: 0.7,
+  },
+  error: {
+    fontSize: 14,
+    color: colors.accent,
+  },
+  card: {
+    padding: 20,
+    gap: 4,
+    borderRadius: 20,
+    alignItems: 'center',
+    backgroundColor: colors.cream,
+  },
+  cardSmall: {
+    fontSize: 14,
+    color: colors.dark,
+    opacity: 0.7,
+  },
+  cardBig: {
+    fontSize: 40,
+    fontWeight: '700',
+    color: colors.dark,
+  },
+  fewer: {
+    gap: 8,
+    paddingHorizontal: 16,
+  },
+  enough: {
+    padding: 16,
+    borderRadius: 16,
+    backgroundColor: '#FDE3C8',
+  },
+  enoughTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: colors.dark,
+  },
+  doneContent: {
+    padding: 24,
+    paddingTop: 100,
+    gap: 20,
+  },
+  doneTop: {
+    alignItems: 'center',
+    gap: 12,
+  },
+
+  checkIcon: {
+    width: 88,
+    height: 88,
+  },
+  doneTitle: {
+    fontSize: 26,
+    fontWeight: '700',
+    textAlign: 'center',
+    color: colors.dark,
+  },
+  doneText: {
+    fontSize: 15,
+    textAlign: 'center',
+    color: colors.dark,
+    opacity: 0.7,
+  },
+  summary: {
+    padding: 20,
+    gap: 12,
+    borderRadius: 20,
+    backgroundColor: colors.surface,
+  },
+  summaryRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  rowLabel: {
+    fontSize: 14,
+    color: colors.dark,
+    opacity: 0.7,
+  },
+  rowValue: {
+    flexShrink: 1,
+    fontSize: 14,
+    fontWeight: '600',
+    textAlign: 'right',
+    color: colors.dark,
+  },
+  doneFooter: {
+    paddingHorizontal: 24,
+    paddingBottom: 16,
+    gap: 8,
+  },
+  linkButton: {
+    paddingVertical: 12,
+    alignItems: 'center',
+  },
+  link: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: colors.dark,
+  },
+});

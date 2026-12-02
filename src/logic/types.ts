@@ -19,3 +19,31 @@ export type Medication = {
 
 };
 
+
+export type DoseStatus = 'upcoming' | 'pending' | 'started' | 'taken' | 'missed';
+
+export type SchedulePill = {
+    id: number;
+    name: string;
+    compartment: number;
+    quantity: number;
+};
+
+// One dose as returned by GET /api/schedule. `time` is HH:mm in UTC.
+export type ScheduleDose = {
+    eventId: number;
+    time: string;
+    status: DoseStatus;
+    status_updated_at: string;
+    pills: SchedulePill[];
+};
+
+export type ScheduleDay = {
+    date: string; // YYYY-MM-DD, UTC
+    doses: ScheduleDose[];
+};
+
+// A dose with its UTC date/time resolved to an absolute moment.
+export type CalendarDose = ScheduleDose & {
+    at: Date;
+};
