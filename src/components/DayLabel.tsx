@@ -13,7 +13,7 @@ export function DayLabel({ day }: Props) {
 
   return (
     <View style={styles.container}>
-      <Text style={styles.weekday}>{weekday}</Text>
+      <Text style={[styles.weekday, isToday && styles.todayWeekday]}>{weekday}</Text>
       <View style={[styles.number, isToday && styles.today]}>
         <Text style={[styles.numberText, isToday && styles.todayText]}>{day.getDate()}</Text>
       </View>
@@ -24,10 +24,18 @@ export function DayLabel({ day }: Props) {
 const styles = StyleSheet.create({
   container: {
     alignItems: 'center',
-    gap: 2,
+    gap: 4,
+    paddingTop: 4,
   },
   weekday: {
     fontSize: 11,
+    fontWeight: '500',
+    color: colors.dark,
+    opacity: 0.6,
+  },
+  todayWeekday: {
+    color: colors.danger,
+    opacity: 1,
   },
   number: {
     width: 36,
@@ -36,10 +44,16 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   numberText: {
-    fontSize: 20,
+    fontSize: 22,
+    fontWeight: '700',
+    color: colors.dark,
   },
   today: {
+    borderRadius: 18,
+    backgroundColor: colors.dark,
   },
   todayText: {
+    fontSize: 17,
+    color: colors.surface,
   },
 });
