@@ -17,7 +17,7 @@ const steps = [
 
 export default function HomeScreen() {
   const { medications, loading, error, reload } = useMedications();
-  const { missedDose, missedToday, markHandled, reload: reloadMissed } = useMissedDose();
+  const { currentDose, missedDose, missedToday, markHandled, reload: reloadMissed } = useMissedDose();
 
   const [now, setNow] = useState(new Date());
   useEffect(() => {
@@ -39,6 +39,20 @@ export default function HomeScreen() {
   if (medications.length > 0) {
     const info = getHomeInfo(medications, now);
     const missedTimes = missedToday.map((dose) => dose.time); // e.g. ["08:00"]
+
+    // Shown under the big card when that card isn't the next dose card itself
+    const smallNextDose = info.nextDose !== null && (
+      <View style={{ borderWidth: 1, padding: 12, gap: 4 }}>
+        <Text>Next dose</Text>
+        <Text>
+          {info.nextDose.time} · {info.nextDose.items.map((item) => item.name).join(' · ')}
+        </Text>
+        {/* "in 3 h 5 min" today, otherwise "Tomorrow" or a date */}
+        <Text>
+          {info.nextDose.countdown !== '' ? info.nextDose.countdown : info.nextDose.dayLabel}
+        </Text>
+      </View>
+    );
     return (
       <ScrollView contentContainerStyle={{ padding: 24, paddingTop: 64, gap: 12 }}>
         {error !== '' && <Text style={{ color: 'red' }}>{error}</Text>}
@@ -46,7 +60,28 @@ export default function HomeScreen() {
         <Text>{info.dateText}</Text>
         <Text>Today's medication</Text>
 
-        {missedDose !== null ? (
+        {/* First card, most important first: dose right now > missed dose > next dose */}
+        {currentDose !== null ? (
+          <>
+            {/* Dose happening right now */}
+            <View style={{ borderWidth: 1, padding: 12, gap: 4 }}>
+              {currentDose.status === 'pending' ? (
+                <>
+                  <Text>DUE NOW</Text>
+                  <Text>The {currentDose.time} pills are due</Text>
+                  <Text>{currentDose.names}</Text>
+                </>
+              ) : (
+                <>
+                  <Text>IN PROGRESS</Text>
+                  <Text>Taking the {currentDose.time} pills</Text>
+                  <Text>{currentDose.names}</Text>
+                </>
+              )}
+            </View>
+            {smallNextDose}
+          </>
+        ) : missedDose !== null ? (
           <>
             {/* Missed dose card */}
             <View style={{ borderWidth: 1, padding: 12, gap: 4 }}>
@@ -57,20 +92,7 @@ export default function HomeScreen() {
                 <Text>Mark as handled</Text>
               </Pressable>
             </View>
-
-            {/* Small next dose row */}
-            {info.nextDose !== null && (
-              <View style={{ borderWidth: 1, padding: 12, gap: 4 }}>
-                <Text>Next dose</Text>
-                <Text>
-                  {info.nextDose.time} · {info.nextDose.items.map((item) => item.name).join(' · ')}
-                </Text>
-                {/* "in 3 h 5 min" today, otherwise "Tomorrow" or a date */}
-                <Text>
-                  {info.nextDose.countdown !== '' ? info.nextDose.countdown : info.nextDose.dayLabel}
-                </Text>
-              </View>
-            )}
+            {smallNextDose}
           </>
         ) : (
           info.nextDose !== null && (
@@ -95,12 +117,15 @@ export default function HomeScreen() {
           {info.todayDoses.length === 0 && <Text>No doses today</Text>}
           {info.todayDoses.map((dose) => {
             const missed = missedTimes.includes(dose.time);
+            const current = currentDose !== null && currentDose.time === dose.time ? currentDose.status : null;
             return (
               <View key={dose.time}>
                 <Text>
                   {missed ? '!' : dose.isPast ? '●' : '○'} {dose.time}  {dose.items.map((item) => item.name).join(' · ')}
                 </Text>
                 {missed && <Text>Missed · not taken</Text>}
+                {current === 'pending' && <Text>Due now</Text>}
+                {current === 'started' && <Text>In progress</Text>}
               </View>
             );
           })}
