@@ -81,14 +81,19 @@ export default function HomeScreen() {
 
     // Shown under the big card when that card isn't the next dose card itself
     const smallNextDose = info.nextDose !== null && (
-      <View style={{ borderWidth: 1, padding: 12, gap: 4 }}>
-        <Text>Next dose</Text>
-        {/* Day first, so "Tomorrow · 10:05" can't be mistaken for the dose that is due now */}
-        <Text>
-          {info.nextDose.dayLabel} · {info.nextDose.time}
-          {info.nextDose.countdown !== '' && ` · ${info.nextDose.countdown}`}
-        </Text>
-        <Text>{info.nextDose.items.map((item) => item.name).join(' · ')}</Text>
+      <View style={styles.smallNext}>
+        <View style={styles.smallNextText}>
+          <Text style={styles.smallNextLabel}>Next dose</Text>
+          <Text style={styles.smallNextTitle}>
+            {info.nextDose.time} · {info.nextDose.items.map((item) => item.name).join(' · ')}
+          </Text>
+        </View>
+        {/* "in 3 h 5 min" today, otherwise "Tomorrow" or a date, so it can't be mistaken for the dose that is due now */}
+        <View style={styles.smallNextPill}>
+          <Text style={styles.smallNextPillText}>
+            {info.nextDose.countdown !== '' ? info.nextDose.countdown : info.nextDose.dayLabel}
+          </Text>
+        </View>
       </View>
     );
 
@@ -117,13 +122,26 @@ export default function HomeScreen() {
               {missedDose !== null ? (
                 <>
                   {/* Missed dose card */}
-                  <View style={{ borderWidth: 1, padding: 12, gap: 4 }}>
-                    <Text>MISSED</Text>
-                    <Text>Missed the {missedDose.time} pills</Text>
-                    <Text>{missedDose.names}</Text>
-                    <Pressable onPress={() => markHandled(missedDose.eventId)}>
-                      <Text>Mark as handled</Text>
-                    </Pressable>
+                     {/* Missed dose card */}
+                  <View style={styles.alertCard}>
+                    <View style={styles.alertTitleRow}>
+                      <View style={styles.alertIcon}>
+                        <Text style={styles.alertIconText}>!</Text>
+                      </View>
+                      <View style={styles.alertTitleText}>
+                        <Text style={styles.alertLabel}>NEEDS ATTENTION</Text>
+                        <Text style={styles.alertTitle}>Missed the {missedDose.time} pills</Text>
+                      </View>
+                    </View>
+                    <Text style={styles.alertDetail}>{missedDose.names}</Text>
+                    <View style={styles.alertActions}>
+                      <Pressable style={styles.alertButton} onPress={() => markHandled(missedDose.eventId)}>
+                        <Text style={styles.alertButtonText}>Mark as handled</Text>
+                      </Pressable>
+                      <Pressable style={styles.alertButtonOutline} onPress={() => router.push('/calendar')}>
+                        <Text style={styles.alertButtonOutlineText}>See details</Text>
+                      </Pressable>
+                    </View>
                   </View>
                   {smallNextDose}
                 </>
@@ -222,18 +240,6 @@ export default function HomeScreen() {
                 </View>
               ))}
 
-              {/* Free compartments */}
-              {info.emptyCompartments > 0 ? (
-                <Pressable
-                  style={{ borderWidth: 1, borderStyle: 'dashed', padding: 12 }}
-                  onPress={() => router.push('/compartments')}
-                >
-                  <Text style={{ fontWeight: '700' }}>+ Set up another compartment</Text>
-                  <Text>{info.emptyCompartments} of 6 compartments are empty</Text>
-                </Pressable>
-              ) : (
-                <Text>6 of 6 compartments are full</Text>
-              )}
             </View>
           </ScrollView>
         </SafeAreaView>
@@ -559,5 +565,114 @@ const styles = StyleSheet.create({
   doseSubMissed: {
     color: colors.danger,
     fontWeight: '500',
+  },
+    alertCard: {
+    gap: 14,
+    padding: 20,
+    borderRadius: 28,
+    backgroundColor: colors.dark,
+  },
+  alertTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  alertIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.accent,
+  },
+  alertIconText: {
+    fontSize: 22,
+    fontWeight: '700',
+    color: colors.surface,
+  },
+  alertTitleText: {
+    flex: 1,
+    gap: 2,
+  },
+  alertLabel: {
+    fontSize: 13,
+    fontWeight: '500',
+    letterSpacing: 0.5,
+    color: colors.cream,
+  },
+  alertTitle: {
+    fontSize: 20,
+    fontWeight: '600',
+    color: colors.surface,
+  },
+  alertDetail: {
+    fontSize: 13,
+    fontWeight: '300',
+    color: colors.cream,
+  },
+  alertActions: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  alertButton: {
+    flex: 1,
+    height: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.cream,
+  },
+  alertButtonText: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: colors.dark,
+  },
+  alertButtonOutline: {
+    flex: 1,
+    height: 44,
+    borderRadius: 22,
+    borderWidth: 1.5,
+    borderColor: colors.cream,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  alertButtonOutlineText: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: colors.cream,
+  },
+    smallNext: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingVertical: 16,
+    paddingHorizontal: 18,
+    borderRadius: 20,
+    backgroundColor: colors.surface,
+  },
+  smallNextText: {
+    flex: 1,
+    gap: 2,
+  },
+  smallNextLabel: {
+    fontSize: 13,
+    fontWeight: '300',
+    color: colors.textMuted,
+  },
+  smallNextTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: colors.dark,
+  },
+  smallNextPill: {
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+    borderRadius: 14,
+    backgroundColor: colors.cream,
+  },
+  smallNextPillText: {
+    fontSize: 13,
+    fontWeight: '500',
+    color: colors.dark,
   },
 });
