@@ -6,7 +6,7 @@ import { PrimaryButton } from '../components/PrimaryButton';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StepHeader } from '../components/StepHeader';
 import { colors } from '../theme/colors';
-import { letterFor } from '../logic/compartments';
+import { letterFor, MAX_PILLS } from '../logic/compartments';
 import { saveMedication } from '../logic/saveMedication';
 import { updateMedication } from '../logic/updateMedication';
 import { ContextPill } from '../components/ContextPill';
@@ -18,7 +18,6 @@ import { DatePicker, fromDateText, shortDate } from '../components/DatePicker';
 import { BackgroundCircles } from '../components/BackgroundCircles';
 import { useMedications } from '../logic/useMedications';
 
-const MAX_PILLS = 70;
 const MAX_PER_DOSE = 10;
 const MAX_TIMES_PER_DAY = 10;
 const MAX_NAME_LENGTH = 100;

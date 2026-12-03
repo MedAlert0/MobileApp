@@ -1,7 +1,7 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View, Image } from 'react-native';
-import { describeTimes, getCompartmentSlots } from '../../logic/compartments';
+import { describeTimes, getCompartmentSlots, letterFor } from '../../logic/compartments';
 import { useMedications } from '../../logic/useMedications';
 import { deleteMedication } from '@/logic/deleteMedication';
 import { ALL_COMPARTMENTS, setCompartmentsOpen } from '@/logic/setCompartmentsOpen';
@@ -11,6 +11,9 @@ import { CompartmentCard } from '../../components/CompartmentCard';
 import { Chip } from '../../components/Chip';
 import { colors } from '../../theme/colors';
 import { MedicationCard } from '../../components/MedicationCard';
+import { RefillModal } from '../../components/RefillModal';
+import { refillMedication } from '@/logic/refillMedication';
+import { Medication } from '@/logic/types';
 
 export default function CompartmentsScreen() {
   const { medications, loading, reload } = useMedications();
@@ -38,6 +41,28 @@ export default function CompartmentsScreen() {
         open ? [...current, number] : current.filter((n) => n !== number)
       );
     } else setError(result.message);
+  }
+
+  // Medication whose compartment is being refilled; null when the popup is closed.
+  const [refilling, setRefilling] = useState<Medication | null>(null);
+  const [refillError, setRefillError] = useState('');
+  const [refillSaving, setRefillSaving] = useState(false);
+
+  function openRefill(medication: Medication) {
+    setRefillError('');
+    setRefilling(medication);
+  }
+
+  async function confirmRefill(amount: number) {
+    if (!refilling) return;
+    setRefillError('');
+    setRefillSaving(true);
+    const result = await refillMedication(refilling.id, amount);
+    setRefillSaving(false);
+    if (result.ok) {
+      setRefilling(null);
+      reload(); // show the new pill count
+    } else setRefillError(result.message);
   }
 
   async function emptyCompartment(id: number) {
@@ -84,9 +109,12 @@ export default function CompartmentsScreen() {
               letter={slot.letter}
               name={slot.medication.name}
               times={describeTimes(slot.medication)}
+              currentPills={slot.medication.current_amount}
+              insertedAmount={slot.medication.inserted_amount}
               isOpen={openNumbers.includes(slot.number)}
               onToggle={() => toggleCompartment(slot.number)}
               onEmpty={() => emptyCompartment(slot.medication!.id)}
+              onRefill={() => openRefill(slot.medication!)}
               onEdit={() =>
                   router.push({
                     pathname: '/setup-compartment',
@@ -112,6 +140,17 @@ export default function CompartmentsScreen() {
           )
         )}
       </ScrollView>
+
+      <RefillModal
+        visible={refilling !== null}
+        letter={refilling ? letterFor(refilling.compartment) : ''}
+        name={refilling?.name ?? ''}
+        currentPills={refilling?.current_amount ?? 0}
+        error={refillError}
+        saving={refillSaving}
+        onConfirm={confirmRefill}
+        onCancel={() => setRefilling(null)}
+      />
     </SafeAreaView>
   );
 }
