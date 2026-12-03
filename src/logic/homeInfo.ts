@@ -32,8 +32,14 @@ export type LowStock = {
   daysLeft: number;
 };
 
-// "2026-12-01" (server format) → 1 Dec 2026 at 00:00
+// Server date → that day at 00:00 on the phone.
+// The server sometimes sends "2026-12-01" and sometimes a full timestamp like
+// "2026-11-30T23:00:00.000Z", so both are handled.
 function parseServerDate(text: string): Date {
+  if (text.includes('T')) {
+    const moment = new Date(text); // understands the full timestamp
+    return new Date(moment.getFullYear(), moment.getMonth(), moment.getDate());
+  }
   const [year, month, day] = text.split('-').map(Number);
   return new Date(year, month - 1, day);
 }

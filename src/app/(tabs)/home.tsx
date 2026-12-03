@@ -6,7 +6,7 @@ import { BackgroundCircles } from '../../components/BackgroundCircles';
 import { PrimaryButton } from '../../components/PrimaryButton';
 import { getHomeInfo } from "../../logic/homeInfo";
 import { useMedications } from '../../logic/useMedications';
-import { useMissedDose } from '../../logic/useMissedDose';
+import { TodayDose, useMissedDose } from '../../logic/useMissedDose';
 import { colors } from '../../theme/colors';
 
 const steps = [
@@ -17,7 +17,8 @@ const steps = [
 
 export default function HomeScreen() {
   const { medications, loading, error, reload } = useMedications();
-  const { currentDose, missedDose, missedToday, markHandled, reload: reloadMissed } = useMissedDose();
+  const server = useMissedDose();
+  const { markHandled, reload: reloadMissed } = server;
 
   const [now, setNow] = useState(new Date());
   useEffect(() => {
@@ -38,19 +39,53 @@ export default function HomeScreen() {
 
   if (medications.length > 0) {
     const info = getHomeInfo(medications, now);
-    const missedTimes = missedToday.map((dose) => dose.time); // e.g. ["08:00"]
+
+    // The server keeps old doses around: from a medicine that was deleted, or
+    // from a time that was changed (e.g. bbbb moved from 10:20 to 10:22 → the
+    // 10:20 dose is still on the server). Only keep a dose if a medicine in
+    // that compartment still has that name AND still has that time.
+    // Taken and missed doses really happened, so they always stay (even if the
+    // medicine was deleted afterwards).
+    const isStillPlanned = (dose: TodayDose) =>
+      dose.status === 'taken' ||
+      dose.status === 'missed' ||
+      dose.pills.some((pill) =>
+        medications.some(
+          (m) =>
+            m.compartment === pill.compartment &&
+            m.name === pill.name &&
+            m.schedules.some((s) => s.time.slice(0, 5) === dose.time), // "10:22:00" → "10:22"
+        ),
+      );
+
+    // Everything about today comes from this one list, so the cards and the
+    // "Today" list can't disagree anymore.
+    const todayDoses = server.todayDoses.filter(isStillPlanned);
+
+    // Dose happening right now: a dose that is due comes before one that was started
+    const currentDose =
+      todayDoses.find((d) => d.status === 'pending') ??
+      todayDoses.find((d) => d.status === 'started') ??
+      null;
+    // How many more are due on top of that one (e.g. "+ 2 more due")
+    const moreDue = todayDoses.filter(
+      (d) => (d.status === 'pending' || d.status === 'started') && d !== currentDose,
+    ).length;
+
+    // Earliest missed dose that wasn't marked as handled yet
+    const missedDose =
+      todayDoses.find((d) => d.status === 'missed' && !server.handledIds.includes(d.eventId)) ?? null;
 
     // Shown under the big card when that card isn't the next dose card itself
     const smallNextDose = info.nextDose !== null && (
       <View style={{ borderWidth: 1, padding: 12, gap: 4 }}>
         <Text>Next dose</Text>
+        {/* Day first, so "Tomorrow · 10:05" can't be mistaken for the dose that is due now */}
         <Text>
-          {info.nextDose.time} · {info.nextDose.items.map((item) => item.name).join(' · ')}
+          {info.nextDose.dayLabel} · {info.nextDose.time}
+          {info.nextDose.countdown !== '' && ` · ${info.nextDose.countdown}`}
         </Text>
-        {/* "in 3 h 5 min" today, otherwise "Tomorrow" or a date */}
-        <Text>
-          {info.nextDose.countdown !== '' ? info.nextDose.countdown : info.nextDose.dayLabel}
-        </Text>
+        <Text>{info.nextDose.items.map((item) => item.name).join(' · ')}</Text>
       </View>
     );
     return (
@@ -60,8 +95,21 @@ export default function HomeScreen() {
         <Text>{info.dateText}</Text>
         <Text>Today's medication</Text>
 
-        {/* First card, most important first: dose right now > missed dose > next dose */}
-        {currentDose !== null ? (
+        {/* First card, most important first: missed > due now > started > next dose */}
+        {missedDose !== null ? (
+          <>
+            {/* Missed dose card */}
+            <View style={{ borderWidth: 1, padding: 12, gap: 4 }}>
+              <Text>MISSED</Text>
+              <Text>Missed the {missedDose.time} pills</Text>
+              <Text>{missedDose.names}</Text>
+              <Pressable onPress={() => markHandled(missedDose.eventId)}>
+                <Text>Mark as handled</Text>
+              </Pressable>
+            </View>
+            {smallNextDose}
+          </>
+        ) : currentDose !== null ? (
           <>
             {/* Dose happening right now */}
             <View style={{ borderWidth: 1, padding: 12, gap: 4 }}>
@@ -70,27 +118,15 @@ export default function HomeScreen() {
                   <Text>DUE NOW</Text>
                   <Text>The {currentDose.time} pills are due</Text>
                   <Text>{currentDose.names}</Text>
+                  {moreDue > 0 && <Text>+ {moreDue} more due</Text>}
                 </>
               ) : (
                 <>
-                  <Text>IN PROGRESS</Text>
+                  <Text>STARTED</Text>
                   <Text>Taking the {currentDose.time} pills</Text>
                   <Text>{currentDose.names}</Text>
                 </>
               )}
-            </View>
-            {smallNextDose}
-          </>
-        ) : missedDose !== null ? (
-          <>
-            {/* Missed dose card */}
-            <View style={{ borderWidth: 1, padding: 12, gap: 4 }}>
-              <Text>NEEDS ATTENTION</Text>
-              <Text>Missed the {missedDose.time} pills</Text>
-              <Text>{missedDose.names}</Text>
-              <Pressable onPress={() => markHandled(missedDose.eventId)}>
-                <Text>Mark as handled</Text>
-              </Pressable>
             </View>
             {smallNextDose}
           </>
@@ -114,21 +150,17 @@ export default function HomeScreen() {
         {/* Today's list */}
         <View style={{ borderWidth: 1, padding: 12, gap: 8 }}>
           <Text style={{ fontWeight: '700' }}>Today</Text>
-          {info.todayDoses.length === 0 && <Text>No doses today</Text>}
-          {info.todayDoses.map((dose) => {
-            const missed = missedTimes.includes(dose.time);
-            const current = currentDose !== null && currentDose.time === dose.time ? currentDose.status : null;
-            return (
-              <View key={dose.time}>
-                <Text>
-                  {missed ? '!' : dose.isPast ? '●' : '○'} {dose.time}  {dose.items.map((item) => item.name).join(' · ')}
-                </Text>
-                {missed && <Text>Missed · not taken</Text>}
-                {current === 'pending' && <Text>Due now</Text>}
-                {current === 'started' && <Text>In progress</Text>}
-              </View>
-            );
-          })}
+          {todayDoses.length === 0 && <Text>No doses today</Text>}
+          {todayDoses.map((dose) => (
+            <View key={dose.eventId}>
+              <Text>
+                {dose.status === 'missed' ? '!' : dose.status === 'taken' ? '●' : '○'} {dose.time}  {dose.names}
+              </Text>
+              {/* Only the end result goes here; "due now" / "started" is on the top card */}
+              {dose.status === 'taken' && <Text>Taken</Text>}
+              {dose.status === 'missed' && <Text>Missed</Text>}
+            </View>
+          ))}
         </View>
 
         {/* Runs low warnings */}
