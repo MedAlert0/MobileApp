@@ -134,14 +134,7 @@ export default function HomeScreen() {
                       </View>
                     </View>
                     <Text style={styles.alertDetail}>{missedDose.names}</Text>
-                    <View style={styles.alertActions}>
-                      <Pressable style={styles.alertButton} onPress={() => markHandled(missedDose.eventId)}>
-                        <Text style={styles.alertButtonText}>Mark as handled</Text>
-                      </Pressable>
-                      <Pressable style={styles.alertButtonOutline} onPress={() => router.push('/calendar')}>
-                        <Text style={styles.alertButtonOutlineText}>See details</Text>
-                      </Pressable>
-                    </View>
+
                   </View>
                   {smallNextDose}
                 </>
@@ -239,6 +232,7 @@ export default function HomeScreen() {
                   <Text>{low.pillsLeft} pills left · enough for {low.daysLeft} {low.daysLeft === 1 ? 'day' : 'days'}</Text>
                 </View>
               ))}
+
 
             </View>
           </ScrollView>
