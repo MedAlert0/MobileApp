@@ -23,7 +23,7 @@ const REFRESH_SECONDS = 30; // pending/started change fast, so check often
 // about today from this one list, so the cards and the "Today" list always agree.
 export function useMissedDose() {
   const [todayDoses, setTodayDoses] = useState<TodayDose[]>([]);
-  const [handledIds, setHandledIds] = useState<number[]>([]);
+  const [loaded, setLoaded] = useState(false); // false until the first answer from the server
 
   const reload = useCallback(async () => {
     // The server uses the same local dates and times as the phone
@@ -31,7 +31,10 @@ export function useMissedDose() {
 
     try {
       const { status, data } = await getJson(`/api/schedule?from=${today}&to=${today}`);
-      if (status !== 200) return; // keep showing what we had
+      if (status !== 200) {
+        setLoaded(true); // stop waiting, keep showing what we had
+        return;
+      }
 
       const days: ScheduleDay[] = data?.days ?? [];
       const result: TodayDose[] = [];
@@ -51,8 +54,10 @@ export function useMissedDose() {
 
       result.sort((a, b) => a.time.localeCompare(b.time)); // early to late
       setTodayDoses(result);
+      setLoaded(true);
     } catch {
-      // No internet: keep showing what we had
+      // No internet: stop waiting, keep showing what we had
+      setLoaded(true);
     }
   }, []);
 
@@ -63,11 +68,5 @@ export function useMissedDose() {
     return () => clearInterval(timer);
   }, [reload]);
 
-  // "Mark as handled" on a missed dose: hides that card until the app is closed
-  // (the server doesn't know about it)
-  const markHandled = useCallback((eventId: number) => {
-    setHandledIds((prev) => [...prev, eventId]);
-  }, []);
-
-  return { todayDoses, handledIds, markHandled, reload };
+  return { todayDoses, loaded, reload };
 }

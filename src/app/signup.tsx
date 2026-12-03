@@ -47,7 +47,8 @@ export default function SignupScreen() {
         if (typeof data?.userId === 'number') {
           await saveUserId(data.userId);
         }
-        router.replace('/home');
+        // Signing up doesn't log you in (no token yet), so go to the login screen
+        router.replace('/login');
       } else if (status === 409) {
         setError('That username or email is already taken.');
       } else {

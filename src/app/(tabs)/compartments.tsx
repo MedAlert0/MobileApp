@@ -14,7 +14,7 @@ import { colors } from '../../theme/colors';
 import { MedicationCard } from '../../components/MedicationCard';
 
 export default function CompartmentsScreen() {
-  const { medications, loading, reload } = useMedications();
+  const { medications, loading, error: loadError, reload } = useMedications();
 
   const [error, setError] = useState('');
   const [isOpen, setIsOpen] = useState(false);
@@ -58,6 +58,21 @@ export default function CompartmentsScreen() {
     );
   }
 
+  // Couldn't load the medicines at all: don't show every compartment as
+  // empty (some might be full), show the title and the problem instead
+  // (like the Calendar). Coming back to this tab tries again.
+  if (loadError !== '' && medications.length === 0) {
+    return (
+      <SafeAreaView style={styles.screen} edges={['top']}>
+        <BackgroundCircles />
+        <View style={styles.content}>
+          <Text style={styles.title}>Compartments</Text>
+        </View>
+        <Text style={styles.loadError}>{loadError}</Text>
+      </SafeAreaView>
+    );
+  }
+
   const slots = getCompartmentSlots(medications);
 
   return (
@@ -70,6 +85,8 @@ export default function CompartmentsScreen() {
           <Chip label={isOpen ? 'Close all' : 'Open all'} variant="add" onPress={toggleAllCompartments} />
         </View>
 
+        {/* A later reload failed: the list is the last one we had, so say so */}
+        {loadError !== '' && <Text style={styles.loadError}>{loadError}</Text>}
         {error !== '' && <Text style={styles.error}>{error}</Text>}
 
         {slots.map((slot) =>
@@ -153,6 +170,11 @@ const styles = StyleSheet.create({
   error: {
     fontSize: 14,
     color: colors.accent,
+  },
+  // Same as the Calendar's error
+  loadError: {
+    padding: 12,
+    color: colors.danger,
   },
   loading: {
     padding: 24,
