@@ -1,6 +1,6 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { BackgroundCircles } from '../../components/BackgroundCircles';
 import { PrimaryButton } from '../../components/PrimaryButton';
@@ -38,7 +38,13 @@ export default function HomeScreen() {
 
   if (medications.length > 0) {
     const info = getHomeInfo(medications, now);
-    const missedTimes = missedToday.map((dose) => dose.time); // e.g. ["08:00"]
+    const missedTimes = missedToday.map((dose) => dose.time); 
+        const takenCount = info.todayDoses.filter(
+      (dose) =>
+        dose.isPast &&
+        !missedTimes.includes(dose.time) &&
+        !(currentDose !== null && currentDose.time === dose.time)
+    ).length;
 
     // Shown under the big card when that card isn't the next dose card itself
     const smallNextDose = info.nextDose !== null && (
@@ -54,104 +60,161 @@ export default function HomeScreen() {
       </View>
     );
     return (
-      <ScrollView contentContainerStyle={{ padding: 24, paddingTop: 64, gap: 12 }}>
-        {error !== '' && <Text style={{ color: 'red' }}>{error}</Text>}
+      <View style={styles.screen}>
+        <BackgroundCircles />
+        <SafeAreaView style={styles.flex}>
+          <ScrollView contentContainerStyle={styles.scroll}>
+            <View style={styles.content}>
+              <View style={styles.topBar}>
+                <Image
+                  source={require('../../../assets/images/logo.png')}
+                  style={styles.logo}
+                  resizeMode="contain"
+                />
+              </View>
 
-        <Text>{info.dateText}</Text>
-        <Text>Today's medication</Text>
+              {error !== '' && <Text style={styles.error}>{error}</Text>}
 
-        {/* First card, most important first: dose right now > missed dose > next dose */}
-        {currentDose !== null ? (
-          <>
-            {/* Dose happening right now */}
-            <View style={{ borderWidth: 1, padding: 12, gap: 4 }}>
-              {currentDose.status === 'pending' ? (
+              <View style={styles.greeting}>
+                <Text style={styles.greetingSmall}>{info.dateText}</Text>
+                <Text style={styles.homeTitle}>Today's medication</Text>
+              </View>
+
+              {/* First card, most important first: dose right now > missed dose > next dose */}
+              {currentDose !== null ? (
                 <>
-                  <Text>DUE NOW</Text>
-                  <Text>The {currentDose.time} pills are due</Text>
-                  <Text>{currentDose.names}</Text>
+                  {/* Dose happening right now */}
+                  <View style={{ borderWidth: 1, padding: 12, gap: 4 }}>
+                    {currentDose.status === 'pending' ? (
+                      <>
+                        <Text>DUE NOW</Text>
+                        <Text>The {currentDose.time} pills are due</Text>
+                        <Text>{currentDose.names}</Text>
+                      </>
+                    ) : (
+                      <>
+                        <Text>IN PROGRESS</Text>
+                        <Text>Taking the {currentDose.time} pills</Text>
+                        <Text>{currentDose.names}</Text>
+                      </>
+                    )}
+                  </View>
+                  {smallNextDose}
+                </>
+              ) : missedDose !== null ? (
+                <>
+                  {/* Missed dose card */}
+                  <View style={{ borderWidth: 1, padding: 12, gap: 4 }}>
+                    <Text>NEEDS ATTENTION</Text>
+                    <Text>Missed the {missedDose.time} pills</Text>
+                    <Text>{missedDose.names}</Text>
+                    <Pressable onPress={() => markHandled(missedDose.eventId)}>
+                      <Text>Mark as handled</Text>
+                    </Pressable>
+                  </View>
+                  {smallNextDose}
                 </>
               ) : (
-                <>
-                  <Text>IN PROGRESS</Text>
-                  <Text>Taking the {currentDose.time} pills</Text>
-                  <Text>{currentDose.names}</Text>
-                </>
+                info.nextDose !== null && (
+                  /* Next dose card */
+                  <View style={styles.nextCard}>
+                    <Text style={styles.nextLabel}>
+                      NEXT DOSE ·{' '}
+                      {info.nextDose.countdown !== ''
+                        ? info.nextDose.countdown.toUpperCase()
+                        : info.nextDose.dayLabel.toUpperCase()}
+                    </Text>
+                    <Text style={styles.nextTime}>{info.nextDose.time}</Text>
+                    <View style={styles.badges}>
+                      {info.nextDose.items.map((item) => (
+                        <View key={item.letter} style={styles.badge}>
+                          <View style={styles.badgeLetter}>
+                            <Text style={styles.badgeLetterText}>{item.letter}</Text>
+                          </View>
+                          <Text style={styles.badgeText}>
+                            {item.name} · {item.pills} {item.pills === 1 ? 'pill' : 'pills'}
+                          </Text>
+                        </View>
+                      ))}
+                    </View>
+                  </View>
+                )
+              )}
+
+              {/* Today's list */}
+              <View style={styles.todayCard}>
+                <View style={styles.todayHeader}>
+                  <Text style={styles.todayTitle}>Today</Text>
+                  <Text style={styles.todayCount}>
+                    {takenCount} of {info.todayDoses.length} doses taken
+                  </Text>
+                </View>
+
+                {info.todayDoses.length === 0 && <Text style={styles.doseSub}>No doses today</Text>}
+
+                {info.todayDoses.map((dose) => {
+                  const missed = missedTimes.includes(dose.time);
+                  const current = currentDose !== null && currentDose.time === dose.time ? currentDose.status : null;
+                  const taken = dose.isPast && !missed && current === null;
+                  const upcoming = !taken && !missed && current === null;
+
+                  let sub = dose.items.map((item) => `${item.pills} ${item.pills === 1 ? 'pill' : 'pills'}`).join(' · ');
+                  if (taken) sub = 'Taken';
+                  if (missed) sub = 'Missed · not taken';
+                  if (current === 'pending') sub = 'Due now';
+                  if (current === 'started') sub = 'Taking now';
+
+                  return (
+                    <View key={dose.time} style={styles.doseRow}>
+                      <View
+                        style={[
+                          styles.doseIcon,
+                          taken && styles.doseIconTaken,
+                          missed && styles.doseIconMissed,
+                          current === 'pending' && styles.doseIconPending,
+                          current === 'started' && styles.doseIconTaken,
+                          upcoming && styles.doseIconUpcoming,
+                        ]}
+                      >
+                        {taken && <Text style={styles.doseIconText}>✓</Text>}
+                        {missed && <Text style={styles.doseIconText}>!</Text>}
+                        {current === 'pending' && <View style={styles.doseDot} />}
+                        {current === 'started' && <ActivityIndicator size="small" color={colors.surface} />}
+                      </View>
+                      <Text style={styles.doseTime}>{dose.time}</Text>
+                      <View style={styles.doseText}>
+                        <Text style={styles.doseNames}>{dose.items.map((item) => item.name).join(' · ')}</Text>
+                        <Text style={[styles.doseSub, missed && styles.doseSubMissed]}>{sub}</Text>
+                      </View>
+                    </View>
+                  );
+                })}
+              </View>
+
+              {/* Runs low warnings */}
+              {info.lowStock.map((low) => (
+                <View key={low.letter} style={{ borderWidth: 1, borderColor: 'red', padding: 12 }}>
+                  <Text style={{ fontWeight: '700' }}>{low.name} runs low</Text>
+                  <Text>{low.pillsLeft} pills left · enough for {low.daysLeft} {low.daysLeft === 1 ? 'day' : 'days'}</Text>
+                </View>
+              ))}
+
+              {/* Free compartments */}
+              {info.emptyCompartments > 0 ? (
+                <Pressable
+                  style={{ borderWidth: 1, borderStyle: 'dashed', padding: 12 }}
+                  onPress={() => router.push('/compartments')}
+                >
+                  <Text style={{ fontWeight: '700' }}>+ Set up another compartment</Text>
+                  <Text>{info.emptyCompartments} of 6 compartments are empty</Text>
+                </Pressable>
+              ) : (
+                <Text>6 of 6 compartments are full</Text>
               )}
             </View>
-            {smallNextDose}
-          </>
-        ) : missedDose !== null ? (
-          <>
-            {/* Missed dose card */}
-            <View style={{ borderWidth: 1, padding: 12, gap: 4 }}>
-              <Text>NEEDS ATTENTION</Text>
-              <Text>Missed the {missedDose.time} pills</Text>
-              <Text>{missedDose.names}</Text>
-              <Pressable onPress={() => markHandled(missedDose.eventId)}>
-                <Text>Mark as handled</Text>
-              </Pressable>
-            </View>
-            {smallNextDose}
-          </>
-        ) : (
-          info.nextDose !== null && (
-            /* Next dose card */
-            <View style={{ borderWidth: 1, padding: 12, gap: 4 }}>
-              <Text>
-                NEXT DOSE{info.nextDose.countdown !== '' && ` · ${info.nextDose.countdown.toUpperCase()}`}
-              </Text>
-              <Text>{info.nextDose.dayLabel} · {info.nextDose.time}</Text>
-              {info.nextDose.items.map((item) => (
-                <Text key={item.letter}>
-                  {item.letter} · {item.name} · {item.pills} {item.pills === 1 ? 'pill' : 'pills'}
-                </Text>
-              ))}
-            </View>
-          )
-        )}
-
-        {/* Today's list */}
-        <View style={{ borderWidth: 1, padding: 12, gap: 8 }}>
-          <Text style={{ fontWeight: '700' }}>Today</Text>
-          {info.todayDoses.length === 0 && <Text>No doses today</Text>}
-          {info.todayDoses.map((dose) => {
-            const missed = missedTimes.includes(dose.time);
-            const current = currentDose !== null && currentDose.time === dose.time ? currentDose.status : null;
-            return (
-              <View key={dose.time}>
-                <Text>
-                  {missed ? '!' : dose.isPast ? '●' : '○'} {dose.time}  {dose.items.map((item) => item.name).join(' · ')}
-                </Text>
-                {missed && <Text>Missed · not taken</Text>}
-                {current === 'pending' && <Text>Due now</Text>}
-                {current === 'started' && <Text>In progress</Text>}
-              </View>
-            );
-          })}
-        </View>
-
-        {/* Runs low warnings */}
-        {info.lowStock.map((low) => (
-          <View key={low.letter} style={{ borderWidth: 1, borderColor: 'red', padding: 12 }}>
-            <Text style={{ fontWeight: '700' }}>{low.name} runs low</Text>
-            <Text>{low.pillsLeft} pills left · enough for {low.daysLeft} {low.daysLeft === 1 ? 'day' : 'days'}</Text>
-          </View>
-        ))}
-
-        {/* Free compartments */}
-        {info.emptyCompartments > 0 ? (
-          <Pressable
-            style={{ borderWidth: 1, borderStyle: 'dashed', padding: 12 }}
-            onPress={() => router.push('/compartments')}
-          >
-            <Text style={{ fontWeight: '700' }}>+ Set up another compartment</Text>
-            <Text>{info.emptyCompartments} of 6 compartments are empty</Text>
-          </Pressable>
-        ) : (
-          <Text>6 of 6 compartments are full</Text>
-        )}
-      </ScrollView>
+          </ScrollView>
+        </SafeAreaView>
+      </View>
     );
   }
 
@@ -311,7 +374,7 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
     textAlign: 'center',
   },
-    howItWorks: {
+  howItWorks: {
     gap: 10,
     paddingTop: 4,
   },
@@ -342,5 +405,146 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 14,
     color: colors.dark,
+  },
+  homeTitle: {
+    fontSize: 26,
+    fontWeight: '600',
+    color: colors.dark,
+  },
+  error: {
+    fontSize: 14,
+    color: colors.danger,
+  },
+    nextCard: {
+    gap: 12,
+    padding: 20,
+    borderRadius: 28,
+    backgroundColor: colors.dark,
+  },
+  nextLabel: {
+    fontSize: 13,
+    fontWeight: '300',
+    letterSpacing: 0.5,
+    color: colors.cream,
+  },
+  nextTime: {
+    fontSize: 44,
+    fontWeight: '600',
+    color: colors.surface,
+  },
+  badges: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  badge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingVertical: 5,
+    paddingLeft: 5,
+    paddingRight: 12,
+    borderRadius: 14,
+    backgroundColor: colors.cream,
+  },
+  badgeLetter: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.dark,
+  },
+  badgeLetterText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: colors.cream,
+  },
+  badgeText: {
+    fontSize: 13,
+    fontWeight: '500',
+    color: colors.dark,
+  },
+    todayCard: {
+    gap: 14,
+    padding: 18,
+    borderRadius: 24,
+    backgroundColor: colors.surface,
+  },
+  todayHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  todayTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: colors.dark,
+  },
+  todayCount: {
+    fontSize: 13,
+    fontWeight: '300',
+    color: colors.textMuted,
+  },
+  doseRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+  },
+  doseIcon: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  doseIconTaken: {
+    backgroundColor: colors.dark,
+  },
+  doseIconMissed: {
+    backgroundColor: colors.danger,
+  },
+  doseIconPending: {
+    borderWidth: 2,
+    borderColor: colors.dark,
+  },
+  doseIconUpcoming: {
+    borderWidth: 1.5,
+    borderStyle: 'dashed',
+    borderColor: colors.placeholdertext,
+  },
+  doseIconText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: colors.surface,
+  },
+  doseDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: colors.dark,
+  },
+  doseTime: {
+    width: 48,
+    fontSize: 15,
+    fontWeight: '600',
+    color: colors.dark,
+  },
+  doseText: {
+    flex: 1,
+    gap: 2,
+  },
+  doseNames: {
+    fontSize: 14,
+    color: colors.dark,
+  },
+  doseSub: {
+    fontSize: 12,
+    fontWeight: '300',
+    color: colors.textMuted,
+  },
+  doseSubMissed: {
+    color: colors.danger,
+    fontWeight: '500',
   },
 });
