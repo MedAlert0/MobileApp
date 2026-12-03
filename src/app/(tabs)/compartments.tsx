@@ -3,7 +3,8 @@ import { useCallback, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View, Image } from 'react-native';
 import { describeTimes, getCompartmentSlots, letterFor } from '../../logic/compartments';
 import { useMedications } from '../../logic/useMedications';
-import { deleteMedication } from '@/logic/deleteMedication';
+import { useEmptyCompartment } from '@/logic/useEmptyCompartment';
+import { EmptyCompartmentDialog } from '../../components/EmptyCompartmentDialog';
 import { ALL_COMPARTMENTS, setCompartmentsOpen } from '@/logic/setCompartmentsOpen';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { BackgroundCircles } from '../../components/BackgroundCircles';
@@ -65,14 +66,9 @@ export default function CompartmentsScreen() {
     } else setRefillError(result.message);
   }
 
-  async function emptyCompartment(id: number) {
-    setError('');
-    const result = await deleteMedication(id);
-    if (result.ok) reload();
-    else setError(result.message);
-  }
+  // The "Empty compartment" flow 
+  const emptyFlow = useEmptyCompartment(reload);
 
-  // Every time this screen comes into view, get the list from the server again.
   useFocusEffect(
     useCallback(() => {
       reload();
@@ -113,7 +109,14 @@ export default function CompartmentsScreen() {
               insertedAmount={slot.medication.inserted_amount}
               isOpen={openNumbers.includes(slot.number)}
               onToggle={() => toggleCompartment(slot.number)}
-              onEmpty={() => emptyCompartment(slot.medication!.id)}
+              onEmpty={() =>
+                emptyFlow.start({
+                  id: slot.medication!.id,
+                  number: slot.number,
+                  letter: slot.letter,
+                  name: slot.medication!.name,
+                })
+              }
               onRefill={() => openRefill(slot.medication!)}
               onEdit={() =>
                   router.push({
@@ -150,6 +153,17 @@ export default function CompartmentsScreen() {
         saving={refillSaving}
         onConfirm={confirmRefill}
         onCancel={() => setRefilling(null)}
+      />
+
+      <EmptyCompartmentDialog
+        target={emptyFlow.target}
+        step={emptyFlow.step}
+        busy={emptyFlow.busy}
+        error={emptyFlow.error}
+        onCancel={emptyFlow.cancel}
+        onNext={emptyFlow.openLid}
+        onGoBack={emptyFlow.goBack}
+        onYes={emptyFlow.finish}
       />
     </SafeAreaView>
   );

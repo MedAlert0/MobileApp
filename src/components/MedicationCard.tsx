@@ -37,7 +37,7 @@ export function MedicationCard({ letter, name, times, currentPills, insertedAmou
           <Text>Refill</Text>
         </Pressable>
         <Pressable onPress={onEmpty} style={styles.emptyButton}>
-          <Text style={styles.emptyText}>Remove</Text>
+          <Text style={styles.emptyText}>Empty</Text>
         </Pressable>
       </View>
     </View>
