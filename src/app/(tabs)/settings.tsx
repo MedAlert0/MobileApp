@@ -1,12 +1,12 @@
 import { router } from 'expo-router';
-import { Pressable, StyleSheet, Text, View, Image} from 'react-native';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { logOut } from '../../logic/logout';
 import { colors } from '../../theme/colors';
 import { BackgroundCircles } from '../../components/BackgroundCircles';
 
 export default function SettingsScreen() {
-  return (
+    return (
     <View style={styles.screen}>
       <BackgroundCircles />
       <SafeAreaView style={styles.flex} edges={['top']}>
@@ -24,7 +24,6 @@ export default function SettingsScreen() {
                   <Text style={styles.rowTitle}>Wi-Fi setup</Text>
                   <Text style={styles.rowSubtitle}>Connect the pill box to Wi-Fi</Text>
                 </View>
-                <Image source={require('../../../assets/images/chevron-left.png')} style={styles.chevron} />
               </Pressable>
             </View>
           </View>
@@ -40,15 +39,6 @@ export default function SettingsScreen() {
               </Pressable>
             </View>
           </View>
-
-          <View style={styles.card}>
-            <Pressable
-              onPress={() => router.push('/wifi-setup')}
-              style={({ pressed }) => [styles.row, pressed && styles.pressed]}
-            >
-              <Text>Pill box Wi-Fi</Text>
-            </Pressable>
-          </View>
         </View>
       </SafeAreaView>
     </View>
@@ -59,6 +49,9 @@ const styles = StyleSheet.create({
   screen: {
     flex: 1,
     backgroundColor: colors.background,
+  },
+  flex: {
+    flex: 1,
   },
   content: {
     paddingHorizontal: 24,
@@ -89,6 +82,11 @@ const styles = StyleSheet.create({
     paddingVertical: 16,
     paddingHorizontal: 18,
   },
+  linkRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
   pressed: {
     opacity: 0.6,
   },
@@ -96,14 +94,6 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '600',
     color: colors.danger,
-  },
-  flex: {
-    flex: 1,
-  },
-    linkRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
   },
   rowTextBox: {
     flex: 1,
@@ -119,9 +109,8 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
   },
   chevron: {
-    width: 16,
-    height: 16,
+    width: 15,
+    height: 20,
     tintColor: colors.textMuted,
-    transform: [{ scaleX: -1 }],
   },
 });
