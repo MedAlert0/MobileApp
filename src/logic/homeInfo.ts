@@ -179,8 +179,6 @@ export function getHomeInfo(medications: Medication[], now: Date = new Date()) {
 
   return {
     dateText,
-    emptyCompartments: 6 - medications.length,
-    todayDoses: getDosesOn(medications, now, now),
     nextDose: getNextDose(medications, now),
     lowStock: getLowStock(medications, now),
   };

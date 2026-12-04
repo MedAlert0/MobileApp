@@ -6,13 +6,15 @@ type Props = {
   letter: string;
   name: string;
   times: string;
-  isOpen: boolean;
-  onToggle: () => void;
+  // Pills left in the compartment / pills put in when it was filled.
+  currentPills: number;
+  insertedAmount: number;
   onEmpty: () => void;
+  onRefill: () => void;
   onEdit: () => void;
 };
 
-export function MedicationCard({ letter, name, times, isOpen, onToggle, onEmpty, onEdit }: Props) {
+export function MedicationCard({ letter, name, times, currentPills, insertedAmount, onEmpty, onRefill, onEdit }: Props) {
   return (
     <View style={styles.card}>
       <Pressable onPress={onEdit} style={({ pressed }) => [styles.top, pressed && styles.pressed]}>
@@ -22,12 +24,13 @@ export function MedicationCard({ letter, name, times, isOpen, onToggle, onEmpty,
         <View style={styles.info}>
           <Text style={styles.name}>{name}</Text>
           <Text style={styles.times}>{times}</Text>
+          <Text>{currentPills}/{insertedAmount} pills</Text>
         </View>
         <Image source={require('../../assets/images/edit.png')} style={styles.edit} />
       </Pressable>
 
       <View style={styles.actions}>
-        <Chip label={isOpen ? 'Close' : 'Open'} onPress={onToggle} />
+        <Chip label="Refill" onPress={onRefill} />
         <Pressable onPress={onEmpty} style={styles.emptyButton}>
           <Text style={styles.emptyText}>Empty</Text>
         </Pressable>

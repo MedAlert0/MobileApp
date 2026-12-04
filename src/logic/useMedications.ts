@@ -9,13 +9,15 @@ export function useMedications() {
     const [error, setError] = useState('');
 
 const load = useCallback(async () => {
-    setError('');
+    // Don't clear the old error here: while retrying, the screen would briefly
+    // look like "no medicine set up". It's cleared once the medicines arrive.
     
     try {
         const { status, data } = await getJson('/api/medications');
 
             if (status === 200) {
                     setMedications(data.medications);
+                    setError('');
             } else if (status === 401) {
                 await logOut();
                 return;
