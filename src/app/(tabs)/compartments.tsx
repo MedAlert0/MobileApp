@@ -1,6 +1,6 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View, Image } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, Text, View, Image } from 'react-native';
 import { describeTimes, getCompartmentSlots, letterFor, MAX_PILLS } from '../../logic/compartments';
 import { useMedications } from '../../logic/useMedications';
 import { useEmptyCompartment } from '@/logic/useEmptyCompartment';
@@ -17,7 +17,7 @@ import { refillMedication } from '@/logic/refillMedication';
 import { Medication } from '@/logic/types';
 
 export default function CompartmentsScreen() {
-  const { medications, loading, reload } = useMedications();
+  const { medications, loading, error: loadError, reload } = useMedications();
 
   const [error, setError] = useState('');
   const [isOpen, setIsOpen] = useState(false);
@@ -86,8 +86,24 @@ export default function CompartmentsScreen() {
 
   if (loading) {
     return (
-      <SafeAreaView style={styles.screen}>
-        <Text style={styles.loading}>Loading…</Text>
+      // Same loading screen as the Calendar: a spinner in the middle
+      <SafeAreaView style={[styles.screen, styles.center]}>
+        <ActivityIndicator color={colors.dark} />
+      </SafeAreaView>
+    );
+  }
+
+  // Couldn't load the medicines at all: don't show every compartment as
+  // empty (some might be full), show the title and the problem instead
+  // (like the Calendar). Coming back to this tab tries again.
+  if (loadError !== '' && medications.length === 0) {
+    return (
+      <SafeAreaView style={styles.screen} edges={['top']}>
+        <BackgroundCircles />
+        <View style={styles.content}>
+          <Text style={styles.title}>Compartments</Text>
+        </View>
+        <Text style={styles.loadError}>{loadError}</Text>
       </SafeAreaView>
     );
   }
@@ -104,6 +120,8 @@ export default function CompartmentsScreen() {
           <Chip label={isOpen ? 'Close all' : 'Open all'} variant="add" onPress={toggleAllCompartments} />
         </View>
 
+        {/* A later reload failed: the list is the last one we had, so say so */}
+        {loadError !== '' && <Text style={styles.loadError}>{loadError}</Text>}
         {error !== '' && <Text style={styles.error}>{error}</Text>}
 
         {slots.map((slot) =>
@@ -200,9 +218,13 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: colors.accent,
   },
-  loading: {
-    padding: 24,
-    fontSize: 15,
-    color: colors.dark,
+  // Same as the Calendar's error
+  loadError: {
+    padding: 12,
+    color: colors.danger,
+  },
+  center: {
+    justifyContent: 'center',
+    alignItems: 'center',
   },
 });

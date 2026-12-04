@@ -277,7 +277,7 @@ export default function SetupCompartmentScreen() {
     const howLong = ongoing
       ? `From ${start ? shortDate(start) : ''} · ongoing`
       : `${start ? shortDate(start) : ''} – ${end ? shortDate(end) : ''}`;
-    const inCompartment = ongoing || fewer || editing ? Number(pills) : calcPillsNeeded();
+    const inCompartment = pillsToInsert(); // what actually went in, never more than MAX_PILLS
 
     return (
       <SafeAreaView style={styles.screen}>
@@ -435,13 +435,14 @@ export default function SetupCompartmentScreen() {
             {!ongoing && !editing && (
               <>
                 <View style={styles.card}>
-                  <Text style={styles.cardSmall}>You need</Text>
-                  <Text style={styles.cardBig}>{calcPillsNeeded()} pills</Text>
+                  {/* More than fits: show what to put in (the max), not the total needed */}
+                  <Text style={styles.cardSmall}>{calcPillsNeeded() > MAX_PILLS ? 'Put in' : 'You need'}</Text>
+                  <Text style={styles.cardBig}>{Math.min(calcPillsNeeded(), MAX_PILLS)} pills</Text>
                 </View>
 
                 {calcPillsNeeded() > MAX_PILLS ? (
                   <Text style={styles.hint}>
-                    A compartment holds at most {MAX_PILLS} pills. Put in {MAX_PILLS}.
+                    Compartment {letter} holds at most {MAX_PILLS} pills. You will get notified when they run low.
                   </Text>
                 ) : (
                 <View style={styles.group}>
