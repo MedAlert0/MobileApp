@@ -3,6 +3,7 @@
 // {"ssid","pass"} to WIFI_CHAR, then watch STATUS_CHAR: connecting -> ok | failed.
 import { PermissionsAndroid, Platform } from 'react-native';
 import { BleManager, Device } from 'react-native-ble-plx';
+import { getJson } from '../api/client';
 
 const SERVICE = '4d454400-0001-4c1e-9e5a-6d6564616c72';
 const WIFI_CHAR = '4d454400-0002-4c1e-9e5a-6d6564616c72';
@@ -78,6 +79,27 @@ export async function sendWifiToBox(ssid: string, pass: string, onStep: (step: W
     // The box restarts after "ok", so this may already be closed.
     await device?.cancelConnection().catch(() => {});
   }
+}
+
+const ONLINE_WAIT_MS = 90000; // restart + Wi-Fi + server connection usually takes 20-40 s
+const ONLINE_POLL_MS = 3000;
+
+// After "ok" the box restarts and reconnects to the server. Resolves true once the server
+// says it came online after `since` (ms), false after ONLINE_WAIT_MS or when isCancelled().
+// shortcut: needs the server to have seen the box go offline (about 45 s in setup mode);
+// a quicker setup keeps the old online time and ends in false, while the box is fine.
+export async function waitUntilOnline(since: number, isCancelled: () => boolean): Promise<boolean> {
+  const end = Date.now() + ONLINE_WAIT_MS;
+  while (Date.now() < end && !isCancelled()) {
+    try {
+      const { status, data } = await getJson('/api/pillbox');
+      if (status === 200 && data?.online === true && Date.parse(data.onlineUpdatedAt) >= since) return true;
+    } catch {
+      // No internet for a moment: try again next round
+    }
+    await new Promise((r) => setTimeout(r, ONLINE_POLL_MS));
+  }
+  return false;
 }
 
 // Leaving the screen mid-search: stop looking for the box
