@@ -2,6 +2,9 @@ import {Medication} from './types';
 
 const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'];
 
+// Most pills one compartment can hold.
+export const MAX_PILLS = 70;
+
 export function letterFor(compartment: number): string {
     return LETTERS[compartment - 1];
 }
