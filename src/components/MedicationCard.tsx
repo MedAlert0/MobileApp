@@ -29,7 +29,7 @@ export function MedicationCard({ letter, name, times, isOpen, onToggle, onEmpty,
       <View style={styles.actions}>
         <Chip label={isOpen ? 'Close' : 'Open'} onPress={onToggle} />
         <Pressable onPress={onEmpty} style={styles.emptyButton}>
-          <Text style={styles.emptyText}>Remove</Text>
+          <Text style={styles.emptyText}>Empty</Text>
         </Pressable>
       </View>
     </View>
