@@ -1,12 +1,12 @@
 // Pill box Wi-Fi (opened from Settings): sends the Wi-Fi name and password to the
 // pill box over Bluetooth. No styling yet – Svetla will style this page.
 import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, Text } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Pressable, ScrollView, Text, ToastAndroid } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Field } from '../components/Field';
 import { PrimaryButton } from '../components/PrimaryButton';
-import { sendWifiToBox, stopSearching, WifiStep } from '../logic/boxWifi';
+import { sendWifiToBox, stopSearching, waitUntilOnline, WifiStep } from '../logic/boxWifi';
 
 // What the page says while it works
 const STEP_TEXT: Record<WifiStep, string> = {
@@ -23,19 +23,33 @@ export default function WifiSetupScreen() {
   const [message, setMessage] = useState('');
   const [done, setDone] = useState(false);
 
-  // Leaving the page while it is still looking for the box
-  useEffect(() => stopSearching, []);
+  // Leaving the page: stop looking for the box, and stop waiting for it to come online
+  // (otherwise router.back() would later close whatever screen is open then)
+  const left = useRef(false);
+  useEffect(() => () => {
+    left.current = true;
+    stopSearching();
+  }, []);
 
   // Same limit as the box: a password is empty (open network) or at least 8 characters
   const passError = pass.length > 0 && pass.length < 8 ? 'A Wi-Fi password has at least 8 characters.' : undefined;
 
   async function send() {
     setBusy(true);
+    const sentAt = Date.now();
     try {
       const ok = await sendWifiToBox(ssid, pass, (step) => setMessage(STEP_TEXT[step]));
       if (ok) {
+        setMessage('Wi-Fi saved. Waiting for the pill box to come online…');
+        if (await waitUntilOnline(sentAt, () => left.current)) {
+          // shortcut: Android-only toast (the app ships on Android), add one for iOS if it ever ships there
+          ToastAndroid.show('The pill box is online', ToastAndroid.LONG);
+          router.back();
+          return;
+        }
+        if (left.current) return;
         setDone(true);
-        setMessage('Done! The pill box restarts and is now on your Wi-Fi.');
+        setMessage('The pill box saved your Wi-Fi but has not reached the server yet. Check again on the Home screen in a minute.');
       } else {
         setMessage('The pill box could not join this Wi-Fi. Check the name and password. Only 2.4 GHz networks work.');
       }
