@@ -1,7 +1,7 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View, Image } from 'react-native';
-import { describeTimes, getCompartmentSlots, letterFor } from '../../logic/compartments';
+import { describeTimes, getCompartmentSlots, letterFor, MAX_PILLS } from '../../logic/compartments';
 import { useMedications } from '../../logic/useMedications';
 import { useEmptyCompartment } from '@/logic/useEmptyCompartment';
 import { EmptyCompartmentDialog } from '../../components/EmptyCompartmentDialog';
@@ -21,27 +21,12 @@ export default function CompartmentsScreen() {
 
   const [error, setError] = useState('');
   const [isOpen, setIsOpen] = useState(false);
-  // Numbers of the compartments that are currently open.
-  const [openNumbers, setOpenNumbers] = useState<number[]>([]);
 
   async function toggleAllCompartments() {
     setError('');
     const result = await setCompartmentsOpen(!isOpen, ALL_COMPARTMENTS);
-    if (result.ok) {
-      setOpenNumbers(isOpen ? [] : ALL_COMPARTMENTS);
-      setIsOpen(!isOpen);
-    } else setError(result.message);
-  }
-
-  async function toggleCompartment(number: number) {
-    setError('');
-    const open = !openNumbers.includes(number);
-    const result = await setCompartmentsOpen(open, [number]);
-    if (result.ok) {
-      setOpenNumbers((current) =>
-        open ? [...current, number] : current.filter((n) => n !== number)
-      );
-    } else setError(result.message);
+    if (result.ok) setIsOpen(!isOpen);
+    else setError(result.message);
   }
 
   // Medication whose compartment is being refilled; null when the popup is closed.
@@ -49,20 +34,44 @@ export default function CompartmentsScreen() {
   const [refillError, setRefillError] = useState('');
   const [refillSaving, setRefillSaving] = useState(false);
 
-  function openRefill(medication: Medication) {
+  // Refill opens the compartment's lid first, then shows the popup.
+  async function openRefill(medication: Medication) {
+    setError('');
     setRefillError('');
-    setRefilling(medication);
+    const result = await setCompartmentsOpen(true, [medication.compartment]);
+    if (result.ok) setRefilling(medication);
+    else setError(result.message);
+  }
+
+  // Closes the lid and the popup. Lid errors show on the screen, since the popup is gone.
+  async function finishRefill(medication: Medication) {
+    setRefilling(null);
+    const result = await setCompartmentsOpen(false, [medication.compartment]);
+    if (!result.ok) setError(result.message);
   }
 
   async function confirmRefill(amount: number) {
     if (!refilling) return;
     setRefillError('');
+
+    // A compartment holds at most MAX_PILLS; don't send a refill that would overflow it.
+    const total = refilling.current_amount + amount;
+    if (total > MAX_PILLS) {
+      const room = Math.max(0, MAX_PILLS - refilling.current_amount);
+      setRefillError(
+        room === 0
+          ? `This compartment is full (${MAX_PILLS} pills).`
+          : `That would make ${total} pills. A compartment holds at most ${MAX_PILLS}, so add ${room} or fewer.`,
+      );
+      return;
+    }
+
     setRefillSaving(true);
     const result = await refillMedication(refilling.id, amount);
     setRefillSaving(false);
     if (result.ok) {
-      setRefilling(null);
       reload(); // show the new pill count
+      await finishRefill(refilling);
     } else setRefillError(result.message);
   }
 
@@ -107,8 +116,6 @@ export default function CompartmentsScreen() {
               times={describeTimes(slot.medication)}
               currentPills={slot.medication.current_amount}
               insertedAmount={slot.medication.inserted_amount}
-              isOpen={openNumbers.includes(slot.number)}
-              onToggle={() => toggleCompartment(slot.number)}
               onEmpty={() =>
                 emptyFlow.start({
                   id: slot.medication!.id,
@@ -152,7 +159,7 @@ export default function CompartmentsScreen() {
         error={refillError}
         saving={refillSaving}
         onConfirm={confirmRefill}
-        onCancel={() => setRefilling(null)}
+        onCancel={() => refilling && finishRefill(refilling)}
       />
 
       <EmptyCompartmentDialog
