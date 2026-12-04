@@ -96,8 +96,7 @@ function buildRows(
 
 // The row the list opens on: the latest non-upcoming dose today that is at or
 // before now; otherwise the next dose after now; otherwise today's row.
-function findAnchorKey(rows: CalendarRow[]): string | null {
-  const now = new Date();
+function findAnchorKey(rows: CalendarRow[], now: Date = new Date()): string | null {
   const todayKey = localDayKey(now);
 
   let current: CalendarRow | undefined;
@@ -129,12 +128,21 @@ export function useSchedule(medications: Medication[], medicationsLoaded: boolea
   const [loadingPast, setLoadingPast] = useState(false);
   const [loadingFuture, setLoadingFuture] = useState(false);
   const [error, setError] = useState('');
-  // Ticks every minute so "now" moves on as doses pass.
-  const [minuteTick, setMinuteTick] = useState(0);
+  // The current time, updated at the start of every minute so the "now"
+  // line and the "now" row stay in step with the clock.
+  const [now, setNow] = useState(() => new Date());
 
   useEffect(() => {
-    const id = setInterval(() => setMinuteTick((t) => t + 1), 60_000);
-    return () => clearInterval(id);
+    let interval: ReturnType<typeof setInterval> | undefined;
+    const msToNextMinute = 60_000 - (Date.now() % 60_000);
+    const timeout = setTimeout(() => {
+      setNow(new Date());
+      interval = setInterval(() => setNow(new Date()), 60_000);
+    }, msToNextMinute);
+    return () => {
+      clearTimeout(timeout);
+      if (interval) clearInterval(interval);
+    };
   }, []);
 
   // Refs mirror state so the scroll callbacks never act on stale values or
@@ -216,9 +224,8 @@ export function useSchedule(medications: Medication[], medicationsLoaded: boolea
   // The row that represents the current time, using the same rule as the
   // row the list opens on. Used by the "jump back to now" button.
   const nowKey = useMemo(
-    () => findAnchorKey(allRows),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [allRows, minuteTick],
+    () => findAnchorKey(allRows, now),
+    [allRows, now],
   );
 
   // Until the user nears the top, rows before the anchor are held back so the
@@ -284,5 +291,5 @@ export function useSchedule(medications: Medication[], medicationsLoaded: boolea
     setLoadingFuture(false);
   }, [maxTo, mergeDoses, handleError]);
 
-  return { rows, nowKey, loading, loadingPast, loadingFuture, error, loadPast, loadFuture };
+  return { rows, nowKey, now, loading, loadingPast, loadingFuture, error, loadPast, loadFuture };
 }

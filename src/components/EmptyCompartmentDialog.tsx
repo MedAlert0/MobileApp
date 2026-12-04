@@ -7,10 +7,10 @@ type Props = {
   step: EmptyStep;
   busy: boolean;
   error: string;
-  onCancel: () => void;  // step 2 Back
-  onNext: () => void;    // step 2 Next (opens the lid)
-  onGoBack: () => void;  // step 3 Back (closes the lid)
-  onYes: () => void;     // step 3 Yes (deletes the medication)
+  onCancel: () => void;  // step 1 Back
+  onNext: () => void;    // step 1 Next (opens the lid)
+  onGoBack: () => void;  // step 2 Back (closes the lid)
+  onYes: () => void;     // step 2 Yes (deletes the medication)
 };
 
 export function EmptyCompartmentDialog({
@@ -20,9 +20,7 @@ export function EmptyCompartmentDialog({
 
   const isConfirm = step === 'confirm';
 
-  const title = isConfirm
-    ? `Empty compartment ${target.letter}?`
-    : `Is compartment ${target.letter} empty?`;
+  const title = isConfirm ? `Empty compartment ${target.letter}?` : null;
 
   const message = isConfirm
     ? `Are you sure? The lid of compartment ${target.letter} will open so you can take out the ${target.name}.`
@@ -49,7 +47,7 @@ export function EmptyCompartmentDialog({
             <Text style={styles.step}>STEP {isConfirm ? 1 : 2} OF 2</Text>
           </View>
 
-          <Text style={styles.title}>{title}</Text>
+          {title !== null && <Text style={styles.title}>{title}</Text>}
           <Text style={styles.message}>{message}</Text>
 
           {error !== '' && <Text style={styles.error}>{error}</Text>}

@@ -1,12 +1,13 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { BackgroundCircles } from '../../components/BackgroundCircles';
 import { PrimaryButton } from '../../components/PrimaryButton';
 import { getHomeInfo } from "../../logic/homeInfo";
 import { useMedications } from '../../logic/useMedications';
 import { TodayDose, useMissedDose } from '../../logic/useMissedDose';
+import { usePillBoxFault } from '../../logic/usePillBoxFault';
 import { colors } from '../../theme/colors';
 
 const steps = [
@@ -15,10 +16,20 @@ const steps = [
   'Get an alert if a dose is missed',
 ];
 
+// When the pill box problem started: "07:12" if today, otherwise "10 Nov, 07:12"
+function formatSince(since: Date, now: Date): string {
+  const time = since.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+  if (since.toDateString() === now.toDateString()) return time;
+  const day = since.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+  return `${day}, ${time}`;
+}
+
 export default function HomeScreen() {
   const { medications, loading, error, reload } = useMedications();
   const server = useMissedDose();
-  const { markHandled, reload: reloadMissed } = server;
+  const { reload: reloadMissed } = server;
+  const box = usePillBoxFault();
+  const { reload: reloadBox } = box;
 
   const [now, setNow] = useState(new Date());
   useEffect(() => {
@@ -28,13 +39,34 @@ export default function HomeScreen() {
 
   useFocusEffect(
     useCallback(() => {
+      reloadBox();
       reload();
       reloadMissed();
-    }, [reload, reloadMissed])
+    }, [reload, reloadMissed, reloadBox])
   );
 
-  if (loading) {
-    return <Text style={{ padding: 24, paddingTop: 64 }}>Loading…</Text>;
+  // Wait for both the medicines and today's schedule, otherwise the screen
+  // briefly shows "No doses today" and the wrong top card
+  if (loading || !server.loaded || !box.loaded) {
+    // Same loading screen as the Calendar: a spinner in the middle
+    return (
+      <SafeAreaView style={[styles.screen, styles.center]}>
+        <ActivityIndicator color={colors.dark} />
+      </SafeAreaView>
+    );
+  }
+
+  // Couldn't load the medicines at all: show the normal top of the screen and
+  // the problem (like the Calendar), not "No medication set up yet"
+  // (they might have medicine set up). Coming back to this tab tries again.
+  if (error !== '' && medications.length === 0) {
+    return (
+      <View style={{ padding: 24, paddingTop: 64, gap: 12 }}>
+        <Text>{now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</Text>
+        <Text>Today's medication</Text>
+        <Text style={{ color: colors.danger }}>{error}</Text>
+      </View>
+    );
   }
 
   if (medications.length > 0) {
@@ -42,14 +74,15 @@ export default function HomeScreen() {
 
     // The server keeps old doses around: from a medicine that was deleted, or
     // from a time that was changed (e.g. bbbb moved from 10:20 to 10:22 → the
-    // 10:20 dose is still on the server). Only keep a dose if a medicine in
-    // that compartment still has that name AND still has that time.
-    // Taken and missed doses really happened, so they always stay (even if the
-    // medicine was deleted afterwards).
-    const isStillPlanned = (dose: TodayDose) =>
-      dose.status === 'taken' ||
-      dose.status === 'missed' ||
-      dose.pills.some((pill) =>
+    // 10:20 dose is still on the server).
+    const isStillPlanned = (dose: TodayDose) => {
+      // Taken and missed doses really happened, so they always stay. A missed
+      // dose at an old time is not a duplicate: the backend only removes doses
+      // that hadn't started yet, so it was ringing and nobody took it.
+      if (dose.status === 'taken' || dose.status === 'missed') return true;
+
+      // Is there a medicine in that compartment with this name AND this time?
+      return dose.pills.some((pill) =>
         medications.some(
           (m) =>
             m.compartment === pill.compartment &&
@@ -57,6 +90,7 @@ export default function HomeScreen() {
             m.schedules.some((s) => s.time.slice(0, 5) === dose.time), // "10:22:00" → "10:22"
         ),
       );
+    };
 
     // Everything about today comes from this one list, so the cards and the
     // "Today" list can't disagree anymore.
@@ -72,9 +106,12 @@ export default function HomeScreen() {
       (d) => (d.status === 'pending' || d.status === 'started') && d !== currentDose,
     ).length;
 
-    // Earliest missed dose that wasn't marked as handled yet
-    const missedDose =
-      todayDoses.find((d) => d.status === 'missed' && !server.handledIds.includes(d.eventId)) ?? null;
+    // All of today's missed doses. They stay on top for the rest of the day;
+    // tomorrow the server sends a new day, so the card is gone by itself.
+    const missedDoses = todayDoses.filter((d) => d.status === 'missed');
+    // Every medicine name once, even if it was missed twice today:
+    // flatMap = one list of all pill names, new Set = drop the doubles
+    const missedNames = [...new Set(missedDoses.flatMap((d) => d.pills.map((pill) => pill.name)))].join(' · ');
 
     // Shown under the big card when that card isn't the next dose card itself
     const smallNextDose = info.nextDose !== null && (
@@ -92,20 +129,24 @@ export default function HomeScreen() {
       <ScrollView contentContainerStyle={{ padding: 24, paddingTop: 64, gap: 12 }}>
         {error !== '' && <Text style={{ color: 'red' }}>{error}</Text>}
 
+        {/* Pill box problem: above everything else, only when there is one */}
+        {box.fault.active && (
+          <View style={{ borderWidth: 1, padding: 12, gap: 4 }}>
+            <Text style={{ fontWeight: '700' }}>PILL BOX PROBLEM</Text>
+            {box.fault.since !== null && <Text>Since {formatSince(box.fault.since, now)}</Text>}
+          </View>
+        )}
+
         <Text>{info.dateText}</Text>
         <Text>Today's medication</Text>
 
         {/* First card, most important first: missed > due now > started > next dose */}
-        {missedDose !== null ? (
+        {missedDoses.length > 0 ? (
           <>
-            {/* Missed dose card */}
+            {/* Missed doses card: just the names, e.g. "Amoxiclav · Meow" */}
             <View style={{ borderWidth: 1, padding: 12, gap: 4 }}>
               <Text>MISSED</Text>
-              <Text>Missed the {missedDose.time} pills</Text>
-              <Text>{missedDose.names}</Text>
-              <Pressable onPress={() => markHandled(missedDose.eventId)}>
-                <Text>Mark as handled</Text>
-              </Pressable>
+              <Text>{missedNames}</Text>
             </View>
             {smallNextDose}
           </>
@@ -171,18 +212,6 @@ export default function HomeScreen() {
           </View>
         ))}
 
-        {/* Free compartments */}
-        {info.emptyCompartments > 0 ? (
-          <Pressable
-            style={{ borderWidth: 1, borderStyle: 'dashed', padding: 12 }}
-            onPress={() => router.push('/compartments')}
-          >
-            <Text style={{ fontWeight: '700' }}>+ Set up another compartment</Text>
-            <Text>{info.emptyCompartments} of 6 compartments are empty</Text>
-          </Pressable>
-        ) : (
-          <Text>6 of 6 compartments are full</Text>
-        )}
       </ScrollView>
     );
   }
@@ -254,6 +283,10 @@ const styles = StyleSheet.create({
   screen: {
     flex: 1,
     backgroundColor: colors.background,
+  },
+  center: {
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   flex: {
     flex: 1,

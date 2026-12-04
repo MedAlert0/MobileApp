@@ -12,6 +12,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { DayLabel } from '../../components/DayLabel';
 import { DoseCard } from '../../components/DoseCard';
 import { EmptyDay } from '../../components/EmptyDay';
+import { formatLocalTime } from '../../logic/dates';
 import { JumpToNowButton } from '../../components/JumpToNowButton';
 import { useMedications } from '../../logic/useMedications';
 import { CalendarRow, useSchedule } from '../../logic/useSchedule';
@@ -28,7 +29,7 @@ function isFirstOfDay(rows: CalendarRow[], index: number) {
 
 export default function CalendarScreen() {
   const { medications, loading: medsLoading } = useMedications();
-  const { rows, nowKey, loading, loadingPast, loadingFuture, error, loadPast, loadFuture } =
+  const { rows, nowKey, now, loading, loadingPast, loadingFuture, error, loadPast, loadFuture } =
     useSchedule(medications, !medsLoading);
 
   const listRef = useRef<FlatList<CalendarRow>>(null);
@@ -81,23 +82,26 @@ export default function CalendarScreen() {
     ({ item, index }) => {
       const first = isFirstOfDay(rows, index);
       const isNow = item.key === nowKey;
-      const nowTime = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+      // The line goes after a dose that is already past, before one still to come.
+      const lineAfter = isNow && item.kind === 'dose' && item.dose.at <= now;
+      const nowLine = isNow && (
+        <View style={[styles.nowRow, lineAfter ? styles.nowRowAfter : styles.nowRowBefore]}>
+          <Text style={styles.nowText}>Now · {formatLocalTime(now)}</Text>
+          <View style={styles.nowLine} />
+        </View>
+      );
       return (
         <View style={[styles.row, first && styles.firstOfDay]}>
           <View style={styles.dateColumn}>{first && <DayLabel day={item.day} />}</View>
           <View style={styles.content}>
-            {isNow && (
-              <View style={styles.nowRow}>
-                <Text style={styles.nowText}>Now · {nowTime}</Text>
-                <View style={styles.nowLine} />
-              </View>
-            )}
+            {!lineAfter && nowLine}
             {item.kind === 'dose' ? <DoseCard dose={item.dose} /> : <EmptyDay />}
+            {lineAfter && nowLine}
           </View>
         </View>
       );
     },
-    [rows, nowKey],
+    [rows, nowKey, now],
   );
 
   if (loading) {
@@ -117,6 +121,7 @@ export default function CalendarScreen() {
       {error !== '' && <Text style={styles.error}>{error}</Text>}
       <View style={styles.flex}>
         <FlatList
+          extraData={now}
           ref={listRef}
           data={rows}
           onScrollToIndexFailed={onScrollToIndexFailed}
@@ -210,7 +215,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
+  },
+  // Space between the line and the card, on whichever side the card is.
+  nowRowBefore: {
     marginBottom: 8,
+  },
+  nowRowAfter: {
+    marginTop: 8,
   },
   nowText: {
     fontSize: 11,

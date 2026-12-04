@@ -5,10 +5,12 @@ type Props = {
   value: number;
   onChange: (newValue: number) => void;
   min?: number;
+  max?: number;
 };
 
-export function Stepper({ value, onChange, min = 1 }: Props) {
+export function Stepper({ value, onChange, min = 1, max }: Props) {
   const atMin = value <= min;
+  const atMax = max !== undefined && value >= max;
 
   return (
     <View style={styles.stepper}>
@@ -28,7 +30,12 @@ export function Stepper({ value, onChange, min = 1 }: Props) {
 
       <Pressable
         onPress={() => onChange(value + 1)}
-        style={({ pressed }) => [styles.button, pressed && styles.pressed]}
+        disabled={atMax}
+        style={({ pressed }) => [
+          styles.button,
+          pressed && styles.pressed,
+          atMax && styles.disabled,
+        ]}
       >
         <Text style={styles.buttonText}>+</Text>
       </Pressable>
