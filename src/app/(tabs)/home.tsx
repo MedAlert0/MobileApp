@@ -74,13 +74,15 @@ export default function HomeScreen() {
 
     // The server keeps old doses around: from a medicine that was deleted, or
     // from a time that was changed (e.g. bbbb moved from 10:20 to 10:22 → the
-    // 10:20 dose is still on the server, and later even turns into 'missed').
+    // 10:20 dose is still on the server).
     const isStillPlanned = (dose: TodayDose) => {
-      // Taken: someone really took those pills, so it always stays
-      if (dose.status === 'taken') return true;
+      // Taken and missed doses really happened, so they always stay. A missed
+      // dose at an old time is not a duplicate: the backend only removes doses
+      // that hadn't started yet, so it was ringing and nobody took it.
+      if (dose.status === 'taken' || dose.status === 'missed') return true;
 
       // Is there a medicine in that compartment with this name AND this time?
-      const matches = dose.pills.some((pill) =>
+      return dose.pills.some((pill) =>
         medications.some(
           (m) =>
             m.compartment === pill.compartment &&
@@ -88,18 +90,6 @@ export default function HomeScreen() {
             m.schedules.some((s) => s.time.slice(0, 5) === dose.time), // "10:22:00" → "10:22"
         ),
       );
-      if (matches) return true;
-
-      if (dose.status === 'missed') {
-        // A missed dose of a deleted medicine stays (it really was missed).
-        // Only hide it if the medicine is still there but at another time:
-        // then it's the old time's leftover (the "duplicate").
-        const sameMedicineOtherTime = dose.pills.some((pill) =>
-          medications.some((m) => m.compartment === pill.compartment && m.name === pill.name),
-        );
-        return !sameMedicineOtherTime;
-      }
-      return false;
     };
 
     // Everything about today comes from this one list, so the cards and the
