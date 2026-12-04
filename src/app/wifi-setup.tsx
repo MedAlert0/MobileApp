@@ -1,0 +1,78 @@
+// Pill box Wi-Fi (opened from Settings): sends the Wi-Fi name and password to the
+// pill box over Bluetooth. No styling yet – Svetla will style this page.
+import { router } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { Pressable, ScrollView, Text } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Field } from '../components/Field';
+import { PrimaryButton } from '../components/PrimaryButton';
+import { sendWifiToBox, stopSearching, WifiStep } from '../logic/boxWifi';
+
+// What the page says while it works
+const STEP_TEXT: Record<WifiStep, string> = {
+  searching: 'Looking for the pill box…',
+  connecting: 'Pill box found, connecting…',
+  sending: 'Sending the Wi-Fi details…',
+  boxConnecting: 'The pill box is joining your Wi-Fi…',
+};
+
+export default function WifiSetupScreen() {
+  const [ssid, setSsid] = useState('');
+  const [pass, setPass] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+  const [done, setDone] = useState(false);
+
+  // Leaving the page while it is still looking for the box
+  useEffect(() => stopSearching, []);
+
+  // Same limit as the box: a password is empty (open network) or at least 8 characters
+  const passError = pass.length > 0 && pass.length < 8 ? 'A Wi-Fi password has at least 8 characters.' : undefined;
+
+  async function send() {
+    setBusy(true);
+    try {
+      const ok = await sendWifiToBox(ssid, pass, (step) => setMessage(STEP_TEXT[step]));
+      if (ok) {
+        setDone(true);
+        setMessage('Done! The pill box restarts and is now on your Wi-Fi.');
+      } else {
+        setMessage('The pill box could not join this Wi-Fi. Check the name and password. Only 2.4 GHz networks work.');
+      }
+    } catch (e) {
+      setMessage(e instanceof Error ? e.message : 'Something went wrong. Please try again.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <SafeAreaView style={{ flex: 1 }}>
+      <ScrollView contentContainerStyle={{ padding: 24, gap: 16 }}>
+        <Text>Pill box Wi-Fi</Text>
+        <Text>
+          Put the pill box in setup mode: hold Taken while switching it on, until the screen says "Wi-Fi setup".
+          Keep your phone close to the box.
+        </Text>
+
+        <Field label="Wi-Fi name" value={ssid} onChangeText={setSsid} autoCapitalize="none" autoCorrect={false} editable={!busy} />
+        <Field label="Password" value={pass} onChangeText={setPass} secureTextEntry autoCapitalize="none" editable={!busy} error={passError} />
+
+        {message !== '' && <Text>{message}</Text>}
+
+        {!done && (
+          <PrimaryButton
+            title={busy ? 'Please wait…' : 'Send to pill box'}
+            disabled={busy || ssid === '' || passError !== undefined}
+            onPress={send}
+          />
+        )}
+
+        {/* No header bar in this app, so the page needs its own way back */}
+        <Pressable onPress={() => router.back()}>
+          <Text>Back</Text>
+        </Pressable>
+      </ScrollView>
+    </SafeAreaView>
+  );
+}

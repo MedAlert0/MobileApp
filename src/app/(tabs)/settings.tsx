@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { logOut } from '../../logic/logout';
@@ -22,6 +23,15 @@ export default function SettingsScreen() {
               <Text style={styles.logOutText}>Log out</Text>
             </Pressable>
           </View>
+        </View>
+
+        <View style={styles.card}>
+          <Pressable
+            onPress={() => router.push('/wifi-setup')}
+            style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+          >
+            <Text>Pill box Wi-Fi</Text>
+          </Pressable>
         </View>
         </View>
       </SafeAreaView>
