@@ -1,6 +1,6 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, Text, View, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { BackgroundCircles } from '../../components/BackgroundCircles';
 import { PrimaryButton } from '../../components/PrimaryButton';
@@ -141,21 +141,33 @@ export default function HomeScreen() {
               ) : currentDose !== null ? (
                 <>
                   {/* Dose happening right now */}
-                  <View style={{ borderWidth: 1, padding: 12, gap: 4 }}>
-                    {currentDose.status === 'pending' ? (
-                      <>
-                        <Text>DUE NOW</Text>
-                        <Text>The {currentDose.time} pills are due</Text>
-                        <Text>{currentDose.names}</Text>
-                        {moreDue > 0 && <Text>+ {moreDue} more due</Text>}
-                      </>
-                    ) : (
-                      <>
-                        <Text>STARTED</Text>
-                        <Text>Taking the {currentDose.time} pills</Text>
-                        <Text>{currentDose.names}</Text>
-                      </>
-                    )}
+                  <View style={styles.alertCard}>
+                    <View style={styles.alertTitleRow}>
+                      <View
+                        style={[
+                          styles.alertIcon,
+                          currentDose.status === 'pending' ? styles.alertIconPending : styles.alertIconStarted,
+                        ]}
+                      >
+                        {currentDose.status === 'pending' ? (
+                          <View style={styles.alertDot} />
+                        ) : (
+                          <ActivityIndicator color={colors.dark} />
+                        )}
+                      </View>
+                      <View style={styles.alertTitleText}>
+                        <Text style={styles.alertLabel}>
+                          {currentDose.status === 'pending' ? 'DUE NOW' : 'TAKING NOW'}
+                        </Text>
+                        <Text style={styles.alertTitle}>
+                          {currentDose.status === 'pending'
+                            ? `The ${currentDose.time} pills are due`
+                            : `Taking the ${currentDose.time} pills`}
+                        </Text>
+                      </View>
+                    </View>
+                    <Text style={styles.alertDetail}>{currentDose.names}</Text>
+                    {moreDue > 0 && <Text style={styles.alertDetail}>+ {moreDue} more due</Text>}
                   </View>
                   {smallNextDose}
                 </>
@@ -226,12 +238,35 @@ export default function HomeScreen() {
               </View>
 
               {/* Runs low warnings */}
-              {info.lowStock.map((low) => (
-                <View key={low.letter} style={{ borderWidth: 1, borderColor: 'red', padding: 12 }}>
-                  <Text style={{ fontWeight: '700' }}>{low.name} runs low</Text>
-                  <Text>{low.pillsLeft} pills left · enough for {low.daysLeft} {low.daysLeft === 1 ? 'day' : 'days'}</Text>
-                </View>
-              ))}
+              {info.lowStock.map((low) => {
+                const refillBy = new Date(
+                  now.getFullYear(),
+                  now.getMonth(),
+                  now.getDate() + low.daysLeft
+                ).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+
+                return (
+                  <Pressable
+                    key={low.letter}
+                    style={({ pressed }) => [styles.lowCard, pressed && styles.lowPressed]}
+                    onPress={() => router.push('/compartments')}
+                  >
+                    <View style={styles.lowLetter}>
+                      <Text style={styles.lowLetterText}>{low.letter}</Text>
+                    </View>
+                    <View style={styles.lowText}>
+                      <Text style={styles.lowTitle}>{low.name} runs low</Text>
+                      <Text style={styles.lowSub}>
+                        {low.pillsLeft} {low.pillsLeft === 1 ? 'pill' : 'pills'} left · refill by {refillBy}
+                      </Text>
+                    </View>
+                    <Image
+                      source={require('../../../assets/images/chevron-left.png')}
+                      style={styles.lowArrow}
+                    />
+                  </Pressable>
+                );
+              })}
 
 
             </View>
@@ -668,5 +703,66 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '500',
     color: colors.dark,
+  },
+    lowCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingVertical: 14,
+    paddingHorizontal: 16,
+    borderRadius: 20,
+    borderWidth: 1.5,
+    borderColor: colors.danger,
+    backgroundColor: colors.surface,
+  },
+  lowPressed: {
+    opacity: 0.6,
+  },
+  lowLetter: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.cream,
+  },
+  lowLetterText: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: colors.danger,
+  },
+  lowText: {
+    flex: 1,
+    gap: 2,
+  },
+  lowTitle: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: colors.dark,
+  },
+  lowSub: {
+    fontSize: 12,
+    fontWeight: '300',
+    color: colors.textMuted,
+  },
+  lowArrow: {
+    width: 18,
+    height: 18,
+    tintColor: colors.dark,
+    transform: [{ scaleX: -1 }],
+  },
+    alertIconPending: {
+    backgroundColor: 'transparent',
+    borderWidth: 3,
+    borderColor: colors.cream,
+  },
+  alertIconStarted: {
+    backgroundColor: colors.cream,
+  },
+  alertDot: {
+    width: 14,
+    height: 14,
+    borderRadius: 7,
+    backgroundColor: colors.cream,
   },
 });
