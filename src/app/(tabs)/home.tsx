@@ -1,6 +1,6 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { BackgroundCircles } from '../../components/BackgroundCircles';
 import { PrimaryButton } from '../../components/PrimaryButton';
@@ -48,7 +48,12 @@ export default function HomeScreen() {
   // Wait for both the medicines and today's schedule, otherwise the screen
   // briefly shows "No doses today" and the wrong top card
   if (loading || !server.loaded || !box.loaded) {
-    return <Text style={{ padding: 24, paddingTop: 64 }}>Loading…</Text>;
+    // Same loading screen as the Calendar: a spinner in the middle
+    return (
+      <SafeAreaView style={[styles.screen, styles.center]}>
+        <ActivityIndicator color={colors.dark} />
+      </SafeAreaView>
+    );
   }
 
   // Couldn't load the medicines at all: show the normal top of the screen and
@@ -288,6 +293,10 @@ const styles = StyleSheet.create({
   screen: {
     flex: 1,
     backgroundColor: colors.background,
+  },
+  center: {
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   flex: {
     flex: 1,

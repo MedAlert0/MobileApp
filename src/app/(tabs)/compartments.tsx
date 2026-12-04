@@ -1,6 +1,6 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View, Image } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, Text, View, Image } from 'react-native';
 import { describeTimes, getCompartmentSlots } from '../../logic/compartments';
 import { useMedications } from '../../logic/useMedications';
 import { useEmptyCompartment } from '@/logic/useEmptyCompartment';
@@ -52,8 +52,9 @@ export default function CompartmentsScreen() {
 
   if (loading) {
     return (
-      <SafeAreaView style={styles.screen}>
-        <Text style={styles.loading}>Loading…</Text>
+      // Same loading screen as the Calendar: a spinner in the middle
+      <SafeAreaView style={[styles.screen, styles.center]}>
+        <ActivityIndicator color={colors.dark} />
       </SafeAreaView>
     );
   }
@@ -176,9 +177,8 @@ const styles = StyleSheet.create({
     padding: 12,
     color: colors.danger,
   },
-  loading: {
-    padding: 24,
-    fontSize: 15,
-    color: colors.dark,
+  center: {
+    justifyContent: 'center',
+    alignItems: 'center',
   },
 });
