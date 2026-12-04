@@ -1,12 +1,13 @@
 // Pill box Wi-Fi (opened from Settings): sends the Wi-Fi name and password to the
-// pill box over Bluetooth. No styling yet – Svetla will style this page.
+// pill box over Bluetooth. 
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, Text } from 'react-native';
+import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Field } from '../components/Field';
 import { PrimaryButton } from '../components/PrimaryButton';
 import { sendWifiToBox, stopSearching, WifiStep } from '../logic/boxWifi';
+import { colors } from '../theme/colors';
 
 // What the page says while it works
 const STEP_TEXT: Record<WifiStep, string> = {
@@ -47,32 +48,173 @@ export default function WifiSetupScreen() {
   }
 
   return (
-    <SafeAreaView style={{ flex: 1 }}>
-      <ScrollView contentContainerStyle={{ padding: 24, gap: 16 }}>
-        <Text>Pill box Wi-Fi</Text>
-        <Text>
-          Put the pill box in setup mode: hold Taken while switching it on, until the screen says "Wi-Fi setup".
-          Keep your phone close to the box.
-        </Text>
+    <SafeAreaView style={styles.screen}>
+      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        {/* No header bar in this app, so the page needs its own way back */}
+        <Pressable
+          onPress={() => router.back()}
+          style={({ pressed }) => [styles.backButton, pressed && styles.pressed]}
+        >
+          <Image source={require('../../assets/images/chevron-left.png')} style={styles.backIcon} />
+        </Pressable>
 
-        <Field label="Wi-Fi name" value={ssid} onChangeText={setSsid} autoCapitalize="none" autoCorrect={false} editable={!busy} />
-        <Field label="Password" value={pass} onChangeText={setPass} secureTextEntry autoCapitalize="none" editable={!busy} error={passError} />
+        <Text style={styles.title}>Pill box Wi-Fi</Text>
 
-        {message !== '' && <Text>{message}</Text>}
+        <View style={styles.card}>
+          <Text style={styles.cardTitle}>Before you start</Text>
+          <View style={styles.stepRow}>
+            <View style={styles.stepNumber}>
+              <Text style={styles.stepNumberText}>1</Text>
+            </View>
+            <Text style={styles.stepText}>
+              Put the pill box in setup mode: hold Taken while switching it on, until the screen says "Wi-Fi setup".
+            </Text>
+          </View>
+          <View style={styles.stepRow}>
+            <View style={styles.stepNumber}>
+              <Text style={styles.stepNumberText}>2</Text>
+            </View>
+            <Text style={styles.stepText}>Keep your phone close to the box.</Text>
+          </View>
+        </View>
 
-        {!done && (
+        <View style={styles.fields}>
+          <Field label="Wi-Fi name" value={ssid} onChangeText={setSsid} autoCapitalize="none" autoCorrect={false} editable={!busy} />
+          <Field label="Password" value={pass} onChangeText={setPass} secureTextEntry autoCapitalize="none" editable={!busy} error={passError} />
+          <Text style={styles.hint}>Only 2.4 GHz Wi-Fi networks work.</Text>
+        </View>
+
+        {message !== '' && (
+          <View style={[styles.status, done && styles.statusDone, !busy && !done && styles.statusError]}>
+            {busy && <ActivityIndicator color={colors.dark} />}
+            {done && (
+              <View style={styles.doneIcon}>
+                <Text style={styles.doneIconText}>✓</Text>
+              </View>
+            )}
+            <Text style={[styles.statusText, !busy && !done && styles.statusTextError]}>{message}</Text>
+          </View>
+        )}
+
+        {done ? (
+          <PrimaryButton title="Done" onPress={() => router.back()} />
+        ) : (
           <PrimaryButton
             title={busy ? 'Please wait…' : 'Send to pill box'}
             disabled={busy || ssid === '' || passError !== undefined}
             onPress={send}
           />
         )}
-
-        {/* No header bar in this app, so the page needs its own way back */}
-        <Pressable onPress={() => router.back()}>
-          <Text>Back</Text>
-        </Pressable>
       </ScrollView>
     </SafeAreaView>
   );
 }
+const styles = StyleSheet.create({
+  screen: {
+    flex: 1,
+    backgroundColor: colors.background,
+  },
+  content: {
+    padding: 24,
+    gap: 20,
+  },
+  backButton: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.surface,
+  },
+  backIcon: {
+    width: 20,
+    height: 20,
+    tintColor: colors.dark,
+  },
+  pressed: {
+    opacity: 0.6,
+  },
+  title: {
+    fontSize: 32,
+    fontWeight: '700',
+    color: colors.dark,
+  },
+  card: {
+    gap: 14,
+    padding: 18,
+    borderRadius: 24,
+    backgroundColor: colors.surface,
+  },
+  cardTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: colors.dark,
+  },
+  stepRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 12,
+  },
+  stepNumber: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.cream,
+  },
+  stepNumberText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: colors.dark,
+  },
+  stepText: {
+    flex: 1,
+    fontSize: 14,
+    lineHeight: 20,
+    color: colors.dark,
+  },
+  fields: {
+    gap: 12,
+  },
+  hint: {
+    fontSize: 12,
+    color: colors.textMuted,
+  },
+  status: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    padding: 16,
+    borderRadius: 20,
+    backgroundColor: colors.cream,
+  },
+  statusDone: {
+    backgroundColor: '#E6F2E8',
+  },
+  statusError: {
+    backgroundColor: colors.missedTint,
+  },
+  statusText: {
+    flex: 1,
+    fontSize: 14,
+    lineHeight: 20,
+    color: colors.dark,
+  },
+  statusTextError: {
+    color: colors.danger,
+  },
+  doneIcon: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.dark,
+  },
+  doneIconText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: colors.surface,
+  },
+});
