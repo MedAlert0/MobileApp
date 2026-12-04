@@ -1,38 +1,57 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { router } from 'expo-router';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { logOut } from '../../logic/logout';
 import { colors } from '../../theme/colors';
 import { BackgroundCircles } from '../../components/BackgroundCircles';
 
 export default function SettingsScreen() {
-       return (
+    return (
     <View style={styles.screen}>
       <BackgroundCircles />
       <SafeAreaView style={styles.flex} edges={['top']}>
         <View style={styles.content}>
-        <Text style={styles.title}>Settings</Text>
+          <Text style={styles.title}>Settings</Text>
 
-        <View style={styles.section}>
-          <Text style={styles.sectionLabel}>ACCOUNT</Text>
-          <View style={styles.card}>
-            <Pressable
-              onPress={logOut}
-              style={({ pressed }) => [styles.row, pressed && styles.pressed]}
-            >
-              <Text style={styles.logOutText}>Log out</Text>
-            </Pressable>
+          <View style={styles.section}>
+            <Text style={styles.sectionLabel}>PILL BOX</Text>
+            <View style={styles.card}>
+              <Pressable
+                onPress={() => router.push('/wifi-setup')}
+                style={({ pressed }) => [styles.row, styles.linkRow, pressed && styles.pressed]}
+              >
+                <View style={styles.rowTextBox}>
+                  <Text style={styles.rowTitle}>Wi-Fi setup</Text>
+                  <Text style={styles.rowSubtitle}>Connect the pill box to Wi-Fi</Text>
+                </View>
+              </Pressable>
+            </View>
           </View>
-        </View>
+
+          <View style={styles.section}>
+            <Text style={styles.sectionLabel}>ACCOUNT</Text>
+            <View style={styles.card}>
+              <Pressable
+                onPress={logOut}
+                style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+              >
+                <Text style={styles.logOutText}>Log out</Text>
+              </Pressable>
+            </View>
+          </View>
         </View>
       </SafeAreaView>
     </View>
   );
 }
 
-  const styles = StyleSheet.create({
+const styles = StyleSheet.create({
   screen: {
     flex: 1,
     backgroundColor: colors.background,
+  },
+  flex: {
+    flex: 1,
   },
   content: {
     paddingHorizontal: 24,
@@ -63,6 +82,11 @@ export default function SettingsScreen() {
     paddingVertical: 16,
     paddingHorizontal: 18,
   },
+  linkRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
   pressed: {
     opacity: 0.6,
   },
@@ -71,7 +95,22 @@ export default function SettingsScreen() {
     fontWeight: '600',
     color: colors.danger,
   },
-    flex: {
+  rowTextBox: {
     flex: 1,
+    gap: 2,
+  },
+  rowTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: colors.dark,
+  },
+  rowSubtitle: {
+    fontSize: 13,
+    color: colors.textMuted,
+  },
+  chevron: {
+    width: 15,
+    height: 20,
+    tintColor: colors.textMuted,
   },
 });
