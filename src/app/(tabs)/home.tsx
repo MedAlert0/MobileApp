@@ -4,6 +4,7 @@ import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, View
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { BackgroundCircles } from '../../components/BackgroundCircles';
 import { PrimaryButton } from '../../components/PrimaryButton';
+import { SmartBoxStatus } from '../../components/SmartBoxStatus';
 import { getHomeInfo } from "../../logic/homeInfo";
 import { useMedications } from '../../logic/useMedications';
 import { TodayDose, useMissedDose } from '../../logic/useMissedDose';
@@ -72,6 +73,7 @@ export default function HomeScreen() {
                   style={styles.logo}
                   resizeMode="contain"
                 />
+                <SmartBoxStatus online={box.online} />
               </View>
               <View style={styles.greeting}>
                 <Text style={styles.greetingSmall}>
@@ -164,6 +166,7 @@ export default function HomeScreen() {
                   style={styles.logo}
                   resizeMode="contain"
                 />
+                <SmartBoxStatus online={box.online} />
               </View>
 
               {error !== '' && <Text style={styles.error}>{error}</Text>}
@@ -361,11 +364,7 @@ export default function HomeScreen() {
                 style={styles.logo}
                 resizeMode="contain"
               />
-
-              <View style={styles.status}>
-                <View style={styles.statusDot} />
-                <Text style={styles.statusText}>Smart box connected</Text>
-              </View>
+              <SmartBoxStatus online={box.online} />
             </View>
 
             <View style={styles.greeting}>
@@ -441,26 +440,6 @@ const styles = StyleSheet.create({
   logo: {
     width: 127,
     height: 38,
-  },
-  status: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    height: 27,
-    paddingHorizontal: 10,
-    borderRadius: 14,
-    backgroundColor: colors.surface,
-  },
-  statusDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: colors.dark,
-  },
-  statusText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: colors.dark,
   },
   greeting: {
     gap: 2,
