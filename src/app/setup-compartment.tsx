@@ -17,11 +17,15 @@ import { TimePicker } from '../components/TimePicker';
 import { DatePicker, fromDateText, shortDate } from '../components/DatePicker';
 import { BackgroundCircles } from '../components/BackgroundCircles';
 import { useMedications } from '../logic/useMedications';
+import { setCompartmentsOpen } from '../logic/setCompartmentsOpen';
+import { FillPromptModal } from '../components/FillPromptModal';
 
 const MAX_PER_DOSE = 10;
 const MAX_TIMES_PER_DAY = 10;
 const MAX_NAME_LENGTH = 100;
 const MAX_INTERVAL_DAYS = 30;
+const MAX_SAFE_MINUTES = 12 * 60;
+const SAFE_STEP_MINUTES = 15;
 
 function toServerDate(text: string): string {
   const [day, month, year] = text.split('/');
@@ -31,6 +35,14 @@ function toServerDate(text: string): string {
 function fromServerDate(text: string): string {
   const [year, month, day] = text.slice(0, 10).split('-');
   return `${day}/${month}/${year}`;
+}
+
+// 150 -> "2 h 30 min", 120 -> "2 h", 45 -> "45 min"
+function hoursAndMinutes(total: number): string {
+  const h = Math.floor(total / 60);
+  const m = total % 60;
+  if (h === 0) return `${m} min`;
+  return m === 0 ? `${h} h` : `${h} h ${m} min`;
 }
 
 function isValidDate(text: string): boolean {
@@ -74,6 +86,10 @@ export default function SetupCompartmentScreen() {
   const [times, setTimes] = useState('');
   const [everyDay, setEveryDay] = useState(true);
   const [intervalDays, setIntervalDays] = useState('2');
+  const [safeMinutes, setSafeMinutes] = useState(120);
+  // Keep it between 15 min and 12 h.
+  const setSafe = (total: number) =>
+    setSafeMinutes(Math.min(MAX_SAFE_MINUTES, Math.max(SAFE_STEP_MINUTES, total)));
   const [startDate, setStartDate] = useState('');
   const [ongoing, setOngoing] = useState<boolean | null>(null);
   const [endDate, setEndDate] = useState('');
@@ -83,6 +99,9 @@ export default function SetupCompartmentScreen() {
 
   const [error, setError] = useState('');
   const [saved, setSaved] = useState(false);
+  const [filling, setFilling] = useState(false); // lid open, fill prompt showing
+  const [saving, setSaving] = useState(false);
+  const [fillError, setFillError] = useState('');
   const { medications } = useMedications();
   const medication = medications.find((m) => m.id === id);
 
@@ -96,6 +115,7 @@ export default function SetupCompartmentScreen() {
     setTimes(medication.schedules.map((s) => s.time.slice(0, 5)).join(', '));
     setEveryDay(schedule?.frequencyType !== 'interval');
     setIntervalDays(String(schedule?.intervalDays || 2));
+    setSafeMinutes(Math.round((medication.safe_timeframeHours ?? 2) * 60));
     setStartDate(fromServerDate(medication.startDate));
     setOngoing(medication.endDate === null);
     setEndDate(medication.endDate ? fromServerDate(medication.endDate) : '');
@@ -247,13 +267,33 @@ export default function SetupCompartmentScreen() {
     }
     setError('');
 
+    // New setup: open the lid first and let the user fill it; Done in the prompt saves.
+    if (!editing) {
+      setFillError('');
+      const opened = await setCompartmentsOpen(true, [compartment]);
+      if (opened.ok) setFilling(true);
+      else setError(opened.message);
+      return;
+    }
+    await save();
+  }
+
+  // Cancel in the fill prompt: close the lid again, stay on step 4.
+  async function cancelFill() {
+    setFilling(false);
+    const closed = await setCompartmentsOpen(false, [compartment]);
+    if (!closed.ok) setError(closed.message);
+  }
+
+  async function save() {
     const inserted = pillsToInsert();
 
     const body = {
       name: name.trim(),
       compartment: compartment,
       dosagePerIntake: Number(pillsPerDose),
-      safe_timeframeHours: 2,
+      // The server keeps hours; 30 minutes goes out as 0.5.
+      safe_timeframeHours: safeMinutes / 60,
       startDate: toServerDate(startDate),
       endDate: ongoing ? null : toServerDate(endDate),
       scheduled_amount: ongoing ? inserted : calcPillsNeeded(),
@@ -264,10 +304,21 @@ export default function SetupCompartmentScreen() {
       intervalDays: everyDay ? 0 : Number(intervalDays),
       intakeTimes: times.split(',').map((t) => t.trim()),
     };
+    setSaving(true);
     const result = editing ? await updateMedication(id, body) : await saveMedication(body);
+    setSaving(false);
 
-    if (result.ok) setSaved(true);
-    else setError(result.message);
+    if (!result.ok) {
+      if (filling) setFillError(result.message); // keep the prompt up, lid stays open
+      else setError(result.message);
+      return;
+    }
+    if (filling) {
+      setFilling(false);
+      const closed = await setCompartmentsOpen(false, [compartment]);
+      if (!closed.ok) setError(closed.message);
+    }
+    setSaved(true);
   }
 
   if (saved) {
@@ -296,6 +347,7 @@ export default function SetupCompartmentScreen() {
             <ContextPill letter={letter} label={pillLabel} />
             <SummaryRow label="When" value={`${timeList.join(', ')} · ${howOften}`} />
             <SummaryRow label="How long" value={howLong} />
+            <SummaryRow label="Missed alert after" value={hoursAndMinutes(safeMinutes)} />
             <SummaryRow label="In compartment" value={`${inCompartment} pills`} />
           </View>
         </ScrollView>
@@ -374,6 +426,41 @@ export default function SetupCompartmentScreen() {
                   <Text style={styles.intervalText}>days</Text>
                 </View>
               )}
+            </View>
+
+            <View style={styles.group}>
+              <Text style={styles.label}>Missed dose alert</Text>
+              <View style={styles.alertCard}>
+                <Text style={styles.cardSmall}>Alert me if it's not taken within</Text>
+                <View style={styles.alertRow}>
+                  <Pressable
+                    accessibilityLabel="15 minutes less"
+                    onPress={() => setSafe(safeMinutes - SAFE_STEP_MINUTES)}
+                    disabled={safeMinutes <= SAFE_STEP_MINUTES}
+                    style={({ pressed }) => [
+                      styles.roundButton,
+                      pressed && styles.dimmed,
+                      safeMinutes <= SAFE_STEP_MINUTES && styles.faded,
+                    ]}
+                  >
+                    <Text style={styles.roundButtonText}>−</Text>
+                  </Pressable>
+                  <Text style={styles.alertValue} numberOfLines={1}>{hoursAndMinutes(safeMinutes)}</Text>
+                  <Pressable
+                    accessibilityLabel="15 minutes more"
+                    onPress={() => setSafe(safeMinutes + SAFE_STEP_MINUTES)}
+                    disabled={safeMinutes >= MAX_SAFE_MINUTES}
+                    style={({ pressed }) => [
+                      styles.roundButton,
+                      pressed && styles.dimmed,
+                      safeMinutes >= MAX_SAFE_MINUTES && styles.faded,
+                    ]}
+                  >
+                    <Text style={styles.roundButtonText}>+</Text>
+                  </Pressable>
+                </View>
+                <Text style={styles.cardSmall}>after the dose time</Text>
+              </View>
             </View>
           </>
         )}
@@ -469,7 +556,11 @@ export default function SetupCompartmentScreen() {
           </>
         )}
 
-        {error !== '' && <Text style={{ color: 'red' }}>{error}</Text>}
+        {!editing && step === 4 && (
+          <Text style={styles.hint}>When you tap Save, the lid of compartment {letter} opens so you can put the pills in.</Text>
+        )}
+
+        {error !== '' && <Text style={styles.error}>{error}</Text>}
 
       </ScrollView>
 
@@ -477,9 +568,20 @@ export default function SetupCompartmentScreen() {
         {step < 4 ? (
           <PrimaryButton title="Next" onPress={goNext} />
         ) : (
-          <PrimaryButton title="Save" onPress={handleSave} />
+          <PrimaryButton title={editing ? 'Save' : 'Open lid and fill'} onPress={handleSave} />
         )}
       </View>
+
+      <FillPromptModal
+        visible={filling}
+        letter={letter}
+        name={name.trim()}
+        pills={step === 4 ? pillsToInsert() : 0}
+        error={fillError}
+        saving={saving}
+        onDone={save}
+        onCancel={cancelFill}
+      />
     </SafeAreaView>
   );
 }
@@ -523,6 +625,46 @@ const styles = StyleSheet.create({
     gap: 12,
     paddingHorizontal: 16,
   },
+  alertCard: {
+    padding: 20,
+    gap: 8,
+    borderRadius: 20,
+    alignItems: 'center',
+    backgroundColor: colors.cream,
+  },
+  alertRow: {
+    alignSelf: 'stretch',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  alertValue: {
+    flex: 1,
+    textAlign: 'center',
+    fontSize: 30,
+    fontWeight: '700',
+    color: colors.dark,
+  },
+  roundButton: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.surface,
+  },
+  roundButtonText: {
+    fontSize: 22,
+    fontWeight: '600',
+    color: colors.dark,
+  },
+  dimmed: {
+    opacity: 0.8,
+  },
+  faded: {
+    opacity: 0.4,
+  },
   intervalText: {
     fontSize: 14,
     color: colors.dark,
@@ -539,7 +681,7 @@ const styles = StyleSheet.create({
   },
   error: {
     fontSize: 14,
-    color: colors.accent,
+    color: colors.danger,
   },
   card: {
     padding: 20,
