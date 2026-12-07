@@ -15,7 +15,7 @@ export const colors = {
   placeholdertext: '#8C6F76',   // placeholders
 
   // Status (medication alerts)
-  success: '#1b5e20',      // pills taken
+    success: '#2E7D4F',    // pills taken
   warning: '#92400e',      // dose coming up / running late
   danger: '#c4161c',       // missed dose, errors, delete
 

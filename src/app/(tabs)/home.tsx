@@ -164,6 +164,12 @@ export default function HomeScreen() {
                   style={styles.logo}
                   resizeMode="contain"
                 />
+                <View style={styles.status}>
+                  <View style={[styles.statusDot, box.fault.active && styles.statusDotProblem]} />
+                  <Text style={styles.statusText}>
+                    {box.fault.active ? 'Check smart box' : 'Smart box connected'}
+                  </Text>
+                </View>
               </View>
 
               {error !== '' && <Text style={styles.error}>{error}</Text>}
@@ -363,8 +369,10 @@ export default function HomeScreen() {
               />
 
               <View style={styles.status}>
-                <View style={styles.statusDot} />
-                <Text style={styles.statusText}>Smart box connected</Text>
+                <View style={[styles.statusDot, box.fault.active && styles.statusDotProblem]} />
+                <Text style={styles.statusText}>
+                  {box.fault.active ? 'Check smart box' : 'Smart box connected'}
+                </Text>
               </View>
             </View>
 
@@ -455,7 +463,10 @@ const styles = StyleSheet.create({
     width: 8,
     height: 8,
     borderRadius: 4,
-    backgroundColor: colors.dark,
+    backgroundColor: colors.success,
+  },
+  statusDotProblem: {
+    backgroundColor: colors.danger,
   },
   statusText: {
     fontSize: 12,
