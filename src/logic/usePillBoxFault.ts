@@ -15,6 +15,8 @@ const NO_FAULT: PillBoxFault = { active: false, since: null };
 
 export function usePillBoxFault() {
   const [fault, setFault] = useState<PillBoxFault>(NO_FAULT);
+  // Is the smart box connected? null = don't know yet (no answer from the server)
+  const [online, setOnline] = useState<boolean | null>(null);
   const [loaded, setLoaded] = useState(false); // false until the first answer
 
   const reload = useCallback(async () => {
@@ -24,6 +26,7 @@ export function usePillBoxFault() {
         const active = data?.fault?.active === true;
         const since = active && data.fault.since ? new Date(data.fault.since) : null;
         setFault({ active, since });
+        setOnline(data?.online === true);
       }
     } catch {
     }
@@ -37,5 +40,5 @@ export function usePillBoxFault() {
     return () => clearInterval(timer);
   }, [reload]);
 
-  return { fault, loaded, reload };
+  return { fault, online, loaded, reload };
 }
