@@ -41,6 +41,9 @@ export default function LoginScreen() {
         router.replace('/home');
       } else if (status === 401) {
         setError('Wrong email or password.');
+      } else if (status === 429) {
+        // Too many attempts: the server says how long to wait.
+        setError(data?.error ?? 'Too many attempts. Please try again later.');
       } else {
         setError('Something went wrong. Please try again.');
       }
