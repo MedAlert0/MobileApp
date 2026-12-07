@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View, Image } from 'react-native';
 import { Field } from '../components/Field';
 import { PrimaryButton } from '../components/PrimaryButton';
@@ -17,6 +17,7 @@ import { TimePicker } from '../components/TimePicker';
 import { DatePicker, fromDateText, shortDate } from '../components/DatePicker';
 import { BackgroundCircles } from '../components/BackgroundCircles';
 import { useMedications } from '../logic/useMedications';
+import { setCompartmentsOpen } from '../logic/setCompartmentsOpen';
 
 const MAX_PER_DOSE = 10;
 const MAX_TIMES_PER_DAY = 10;
@@ -83,6 +84,33 @@ export default function SetupCompartmentScreen() {
 
   const [error, setError] = useState('');
   const [saved, setSaved] = useState(false);
+  // Shown on the done screen if the lid could not be closed after saving.
+  const [lidError, setLidError] = useState('');
+
+  // Setting up or editing opens the lid at the pills step so the pills can go
+  // in (or be counted), and closes it after saving. The ref tracks whether we
+  // left it open.
+  const lidOpen = useRef(false);
+
+  async function openLid() {
+    const result = await setCompartmentsOpen(true, [compartment]);
+    if (result.ok) lidOpen.current = true;
+    else setError(`Could not open compartment ${letter}. ${result.message}`);
+  }
+
+  async function closeLid(): Promise<boolean> {
+    if (!lidOpen.current) return true;
+    const result = await setCompartmentsOpen(false, [compartment]);
+    if (result.ok) lidOpen.current = false;
+    return result.ok;
+  }
+
+  // Leaving the screen (back gesture, hardware back) never leaves the lid open.
+  useEffect(() => {
+    return () => {
+      if (lidOpen.current) setCompartmentsOpen(false, [compartment]);
+    };
+  }, [compartment]);
   const { medications } = useMedications();
   const medication = medications.find((m) => m.id === id);
 
@@ -188,6 +216,7 @@ export default function SetupCompartmentScreen() {
     }
     setError('');
     setStep(step + 1);
+    if (step === 3) openLid();
   }
 
   const pillLabel = `${name} · ${pillsPerDose} ${pillsPerDose === '1' ? 'pill' : 'pills'}`;
@@ -208,6 +237,7 @@ export default function SetupCompartmentScreen() {
 
   function goBack() {
     setError('');
+    if (step === 4) closeLid();
     if (step > 1) setStep(step - 1);
     else if (router.canGoBack()) router.back();
     // No history after a web refresh or deep link, so back would do nothing.
@@ -266,8 +296,11 @@ export default function SetupCompartmentScreen() {
     };
     const result = editing ? await updateMedication(id, body) : await saveMedication(body);
 
-    if (result.ok) setSaved(true);
-    else setError(result.message);
+    if (result.ok) {
+      setSaved(true);
+      const closed = await closeLid();
+      if (!closed) setLidError(`Compartment ${letter} is still open. Close it from the Compartments screen.`);
+    } else setError(result.message); // lid stays open so they can try again
   }
 
   if (saved) {
@@ -290,6 +323,7 @@ export default function SetupCompartmentScreen() {
             <Text style={styles.doneText}>
               MedAlert will send the reminders and let you know if a dose is missed.
             </Text>
+            {lidError !== '' && <Text>{lidError}</Text>}
           </View>
 
           <View style={styles.summary}>
