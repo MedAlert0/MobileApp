@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useHoldRepeat } from '../logic/useHoldRepeat';
 import { colors } from '../theme/colors';
 import { Chip } from './Chip';
 
@@ -13,13 +14,15 @@ function pad(n: number) {
 
 // One column: – value +
 function Unit({ value, onMinus, onPlus }: { value: number; onMinus: () => void; onPlus: () => void }) {
+  const minus = useHoldRepeat(onMinus);
+  const plus = useHoldRepeat(onPlus);
   return (
     <View style={styles.unit}>
-      <Pressable onPress={onMinus} style={styles.button}>
+      <Pressable {...minus} style={styles.button}>
         <Text style={styles.buttonText}>–</Text>
       </Pressable>
       <Text style={styles.value}>{pad(value)}</Text>
-      <Pressable onPress={onPlus} style={styles.button}>
+      <Pressable {...plus} style={styles.button}>
         <Text style={styles.buttonText}>+</Text>
       </Pressable>
     </View>
@@ -37,14 +40,14 @@ export function TimePicker({ onAdd }: Props) {
       <View style={styles.row}>
         <Unit
           value={hour}
-          onMinus={() => setHour((hour + 23) % 24)}
-          onPlus={() => setHour((hour + 1) % 24)}
+          onMinus={() => setHour((h) => (h + 23) % 24)}
+          onPlus={() => setHour((h) => (h + 1) % 24)}
         />
         <Text style={styles.colon}>:</Text>
         <Unit
           value={minute}
-          onMinus={() => setMinute((minute + 55) % 60)}
-          onPlus={() => setMinute((minute + 5) % 60)}
+          onMinus={() => setMinute((m) => (m + 55) % 60)}
+          onPlus={() => setMinute((m) => (m + 5) % 60)}
         />
       </View>
       <Chip label={`Add ${time}`} onPress={() => onAdd(time)} />

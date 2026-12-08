@@ -2,7 +2,7 @@
 // pill box over Bluetooth. 
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, ToastAndroid, View } from 'react-native';
+import { ActivityIndicator, Image, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, ToastAndroid, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Field } from '../components/Field';
 import { PrimaryButton } from '../components/PrimaryButton';
@@ -63,63 +63,66 @@ export default function WifiSetupScreen() {
 
   return (
     <SafeAreaView style={styles.screen}>
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        {/* No header bar in this app, so the page needs its own way back */}
-        <Pressable
-          onPress={() => router.back()}
-          style={({ pressed }) => [styles.backButton, pressed && styles.pressed]}
-        >
-          <Image source={require('../../assets/images/chevron-left.png')} style={styles.backIcon} />
-        </Pressable>
+      {/* Android is edge-to-edge (SDK 58), so the window no longer shrinks for the keyboard: pad on both platforms */}
+      <KeyboardAvoidingView style={styles.screen} behavior="padding">
+        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+          {/* No header bar in this app, so the page needs its own way back */}
+          <Pressable
+            onPress={() => router.back()}
+            style={({ pressed }) => [styles.backButton, pressed && styles.pressed]}
+          >
+            <Image source={require('../../assets/images/chevron-left.png')} style={styles.backIcon} />
+          </Pressable>
 
-        <Text style={styles.title}>Pill box Wi-Fi</Text>
+          <Text style={styles.title}>Pill box Wi-Fi</Text>
 
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>Before you start</Text>
-          <View style={styles.stepRow}>
-            <View style={styles.stepNumber}>
-              <Text style={styles.stepNumberText}>1</Text>
-            </View>
-            <Text style={styles.stepText}>
-              Put the pill box in setup mode: hold Taken while switching it on, until the screen says "Wi-Fi setup".
-            </Text>
-          </View>
-          <View style={styles.stepRow}>
-            <View style={styles.stepNumber}>
-              <Text style={styles.stepNumberText}>2</Text>
-            </View>
-            <Text style={styles.stepText}>Keep your phone close to the box.</Text>
-          </View>
-        </View>
-
-        <View style={styles.fields}>
-          <Field label="Wi-Fi name" value={ssid} onChangeText={setSsid} autoCapitalize="none" autoCorrect={false} editable={!busy} />
-          <Field label="Password" value={pass} onChangeText={setPass} secureTextEntry autoCapitalize="none" editable={!busy} error={passError} />
-          <Text style={styles.hint}>Only 2.4 GHz Wi-Fi networks work.</Text>
-        </View>
-
-        {message !== '' && (
-          <View style={[styles.status, done && styles.statusDone, !busy && !done && styles.statusError]}>
-            {busy && <ActivityIndicator color={colors.dark} />}
-            {done && (
-              <View style={styles.doneIcon}>
-                <Text style={styles.doneIconText}>✓</Text>
+          <View style={styles.card}>
+            <Text style={styles.cardTitle}>Before you start</Text>
+            <View style={styles.stepRow}>
+              <View style={styles.stepNumber}>
+                <Text style={styles.stepNumberText}>1</Text>
               </View>
-            )}
-            <Text style={[styles.statusText, !busy && !done && styles.statusTextError]}>{message}</Text>
+              <Text style={styles.stepText}>
+                Put the pill box in setup mode: hold Taken while switching it on, until the screen says "Wi-Fi setup".
+              </Text>
+            </View>
+            <View style={styles.stepRow}>
+              <View style={styles.stepNumber}>
+                <Text style={styles.stepNumberText}>2</Text>
+              </View>
+              <Text style={styles.stepText}>Keep your phone close to the box.</Text>
+            </View>
           </View>
-        )}
 
-        {done ? (
-          <PrimaryButton title="Done" onPress={() => router.back()} />
-        ) : (
-          <PrimaryButton
-            title={busy ? 'Please wait…' : 'Send to pill box'}
-            disabled={busy || ssid === '' || passError !== undefined}
-            onPress={send}
-          />
-        )}
-      </ScrollView>
+          <View style={styles.fields}>
+            <Field label="Wi-Fi name" value={ssid} onChangeText={setSsid} autoCapitalize="none" autoCorrect={false} editable={!busy} />
+            <Field label="Password" value={pass} onChangeText={setPass} secureTextEntry autoCapitalize="none" editable={!busy} error={passError} />
+            <Text style={styles.hint}>Only 2.4 GHz Wi-Fi networks work.</Text>
+          </View>
+
+          {message !== '' && (
+            <View style={[styles.status, done && styles.statusDone, !busy && !done && styles.statusError]}>
+              {busy && <ActivityIndicator color={colors.dark} />}
+              {done && (
+                <View style={styles.doneIcon}>
+                  <Text style={styles.doneIconText}>✓</Text>
+                </View>
+              )}
+              <Text style={[styles.statusText, !busy && !done && styles.statusTextError]}>{message}</Text>
+            </View>
+          )}
+
+          {done ? (
+            <PrimaryButton title="Done" onPress={() => router.back()} />
+          ) : (
+            <PrimaryButton
+              title={busy ? 'Please wait…' : 'Send to pill box'}
+              disabled={busy || ssid === '' || passError !== undefined}
+              onPress={send}
+            />
+          )}
+        </ScrollView>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
