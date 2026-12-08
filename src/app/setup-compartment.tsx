@@ -105,7 +105,7 @@ export default function SetupCompartmentScreen() {
   const { medications } = useMedications();
   const medication = medications.find((m) => m.id === id);
 
-// The data arrives after the first render, so fill the form once it's here.
+  // The data arrives after the first render, so fill the form once it's here.
   useEffect(() => {
     if (!medication) return;
     const schedule = medication.schedules[0];
@@ -138,7 +138,7 @@ export default function SetupCompartmentScreen() {
       for (const time of timeList) {
         const [hour, minute] = time.split(':').map(Number);
         const doseTime = new Date(day.getFullYear(), day.getMonth(), day.getDate(), hour, minute);
-        if (doseTime > now) doses++; 
+        if (doseTime > now) doses++;
       }
     }
     return doses * Number(pillsPerDose);
@@ -382,7 +382,7 @@ export default function SetupCompartmentScreen() {
             <Field label="Medicine name" placeholder="e.g. Vitamin D" value={name} onChangeText={setName} />
 
             <View style={styles.group}>
-              <Text style={styles.label}>Pills per dose</Text>
+              <Text style={styles.label}>Pills per intake</Text>
               <Stepper
                 value={Number(pillsPerDose)}
                 onChange={(n) => setPillsPerDose(String(n))}
@@ -408,8 +408,14 @@ export default function SetupCompartmentScreen() {
                 <Chip label="+ Add time" variant="add" onPress={() => setShowTimes(!showTimes)} />
               </View>
 
-              {(showTimes || timeList.length === 0) && <TimePicker onAdd={addTime} />}
-
+              {showTimes && (
+                <TimePicker
+                  onAdd={(time) => {
+                    addTime(time);
+                    setShowTimes(false);
+                  }}
+                />
+              )}
             </View>
             <View style={styles.group}>
               <Text style={styles.label}>How often</Text>
@@ -532,24 +538,24 @@ export default function SetupCompartmentScreen() {
                     Compartment {letter} holds at most {MAX_PILLS} pills. You will get notified when they run low.
                   </Text>
                 ) : (
-                <View style={styles.group}>
-                  <Text style={styles.label}>Are you putting in all {calcPillsNeeded()}?</Text>
-                  <Option
-                    label={`Yes, I'll put in ${calcPillsNeeded()}`}
-                    selected={!fewer}
-                    onPress={() => setFewer(false)}
-                  />
-                  <Option label="No, I'll put in fewer" selected={fewer} onPress={() => setFewer(true)} />
-                  {fewer && (
-                    <View style={styles.fewer}>
-                      <Text style={styles.hint}>How many are you putting in?</Text>
-                      <View style={styles.interval}>
-                        <Stepper value={Number(pills)} onChange={(n) => setPills(String(n))} min={1} />
-                        <Text style={styles.intervalText}>pills</Text>
+                  <View style={styles.group}>
+                    <Text style={styles.label}>Are you putting in all {calcPillsNeeded()}?</Text>
+                    <Option
+                      label={`Yes, I'll put in ${calcPillsNeeded()}`}
+                      selected={!fewer}
+                      onPress={() => setFewer(false)}
+                    />
+                    <Option label="No, I'll put in fewer" selected={fewer} onPress={() => setFewer(true)} />
+                    {fewer && (
+                      <View style={styles.fewer}>
+                        <Text style={styles.hint}>How many are you putting in?</Text>
+                        <View style={styles.interval}>
+                          <Stepper value={Number(pills)} onChange={(n) => setPills(String(n))} min={1} />
+                          <Text style={styles.intervalText}>pills</Text>
+                        </View>
                       </View>
-                    </View>
-                  )}
-                </View>
+                    )}
+                  </View>
                 )}
               </>
             )}
