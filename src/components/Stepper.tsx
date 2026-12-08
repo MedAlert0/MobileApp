@@ -1,4 +1,5 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useHoldRepeat } from '../logic/useHoldRepeat';
 import { colors } from '../theme/colors';
 
 type Props = {
@@ -11,11 +12,14 @@ type Props = {
 export function Stepper({ value, onChange, min = 1, max }: Props) {
   const atMin = value <= min;
   const atMax = max !== undefined && value >= max;
+  // false stops a held button at the limit
+  const minus = useHoldRepeat(() => { if (value <= min) return false; onChange(value - 1); });
+  const plus = useHoldRepeat(() => { if (max !== undefined && value >= max) return false; onChange(value + 1); });
 
   return (
     <View style={styles.stepper}>
       <Pressable
-        onPress={() => onChange(value - 1)}
+        {...minus}
         disabled={atMin}
         style={({ pressed }) => [
           styles.button,
@@ -29,7 +33,7 @@ export function Stepper({ value, onChange, min = 1, max }: Props) {
       <Text style={styles.value}>{value}</Text>
 
       <Pressable
-        onPress={() => onChange(value + 1)}
+        {...plus}
         disabled={atMax}
         style={({ pressed }) => [
           styles.button,

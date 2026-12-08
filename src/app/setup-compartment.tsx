@@ -156,7 +156,7 @@ export default function SetupCompartmentScreen() {
       if (name.trim() === '') return 'Please enter the medicine name.';
       if (name.trim().length > MAX_NAME_LENGTH) return `The medicine name can be at most ${MAX_NAME_LENGTH} characters.`;
       if (!isWholeNumber(pillsPerDose, 1) || Number(pillsPerDose) > MAX_PER_DOSE) {
-        return `Pills per dose must be a whole number from 1 to ${MAX_PER_DOSE}.`;
+        return `Pills per intake must be a whole number from 1 to ${MAX_PER_DOSE}.`;
       }
     }
 
@@ -387,6 +387,7 @@ export default function SetupCompartmentScreen() {
                 value={Number(pillsPerDose)}
                 onChange={(n) => setPillsPerDose(String(n))}
                 min={1}
+                max={MAX_PER_DOSE}
               />
             </View>
           </>
